@@ -179,8 +179,18 @@ COPY_PARTS = ("look and install of a copy, its words and what is amiss with its 
               "folder names with accents and Japanese, through --look, --install and --status")
 
 
+SKIP = object()  # what a check part yields when it can't run without the game
+
+
 def checks(program, env, scratch, game=None):
-    """Yields (passed, what) for each check; (None, what) for a part that was skipped."""
+    """Yields (passed, what) for each check: passed True or False, or None for a part skipped without the game. Only
+    an explicit skip is None: a check's `a and b and m.get(...)` that ends on a missing field is a failure, never a
+    skip."""
+    for passed, what in _checks(program, env, scratch, game):
+        yield (None if passed is SKIP else bool(passed)), what
+
+
+def _checks(program, env, scratch, game=None):
     scratch = Path(scratch)
     scratch.mkdir(parents=True, exist_ok=True)
     (scratch / "home").mkdir()
@@ -262,7 +272,7 @@ def checks(program, env, scratch, game=None):
     if not game:
         yield not stray(), "break: every ask: nothing on stdout but its messages %s" % stray()
         for part in COPY_PARTS:
-            yield None, part
+            yield SKIP, part
         return
 
     copy = copy_of(game, scratch / "copy" / "MECHWAR")
