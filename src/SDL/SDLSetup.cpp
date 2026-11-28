@@ -409,8 +409,8 @@ void MwSetupRecordProgram(void) {
   setup::record_program(s);
 }
 
-bool MwSetupServedAsk(const char* arg) {
-  return arg[0] == '-' && arg[1] == '-' && std::strcmp(arg, "--then-play") != 0;
+bool MwSetupServedAsk(int count, char** words) {
+  return rekit::sdl::serves_setup(std::vector<std::string>(words, words + count));
 }
 
 int MwSetupServe(int count, char** words) {

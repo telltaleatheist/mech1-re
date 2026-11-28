@@ -94,10 +94,13 @@ screen's.
   step. What was copied is removed; a folder named with `--folder` keeps the
   kit's mark. A launcher that closes the pipe stops nothing.
 - Wrong arguments get one `done` line saying what is wrong, and exit 2. Any
-  other `--` word after `--setup` but `--then-play` (a later launcher's, or one
-  of the kit's this game doesn't answer) gets one `done` line, "not a setup
-  this game answers", and exit 2: it never starts the game or the screen and
-  writes nothing. Anything else after `--setup` is the usage and exit 2. So is an ask with a
+  other `--` word after `--setup` (a later launcher's, or one of the kit's this
+  game doesn't answer) gets one `done` line, "not a setup this game answers",
+  and exit 2: it never starts the game or the screen and writes nothing. The
+  kit decides what is a verb (`rekit::sdl::serves_setup`): `--then-play` and
+  the launcher's start options (`--write-dir`, `--hidden`, `--windowed` and the
+  like) are not, and as this game has no start options they get the usage and
+  exit 2. Anything else after `--setup` is the usage and exit 2 too. So is an ask with a
   test's hook (`MECHWARRIOR_SETUP_PICK`, `REKIT_SETUP_GO`) set and
   `MECHWARRIOR_SAVE_DIRECTORY` not: one line, exit 2.
 - What a look or an install says besides its answer (the file check's line)

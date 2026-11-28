@@ -13,11 +13,13 @@ int MwSetupPrintStatus(void);
 /* `--setup --describe | --search | --look <pick> | --install <pick> [--folder <dir>] | --shared [--folder <dir>]`: the
  * setup on the launcher's own screens (the kit's rekit/sdl/setup_serve.h). JSON lines on stdout and nothing else there,
  * the last one `done`; no window, no picker. A "cancel" line on stdin stops a look, an install or a copy.
- * MwSetupServedAsk: whether the word after --setup is a verb, `--` and anything but --then-play (the menu's CHANGE): one
- * it doesn't answer is told "not a setup this game answers", exit 2, and never starts the game or the screen.
+ * MwSetupServedAsk: whether the words after --setup ask for a served setup, as the kit judges it (rekit::sdl::serves_setup):
+ * a first word with `--` that is not --then-play (the menu's CHANGE) or a launcher's start option (--write-dir, --hidden
+ * and the like, which this game has none of: they get the usage, as before). A verb it doesn't answer is told "not a
+ * setup this game answers", exit 2, and never starts the game or the screen.
  * MwSetupServe answers; `words` are the ask and what follows it. What it installs or copies is remembered as after the
  * setup screen. Returns the launcher contract's exit; wrong arguments get one line saying so and exit 2. */
-bool MwSetupServedAsk(const char *arg);
+bool MwSetupServedAsk(int count, char **words);
 int MwSetupServe(int count,char **words);
 /* No player at this run: a hidden or scripted one (MW1O_HIDDEN, an offscreen
  * or dummy video driver). No picker, message box or window that takes focus

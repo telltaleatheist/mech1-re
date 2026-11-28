@@ -206,6 +206,9 @@ def _checks(program, env, scratch, game=None):
         asked.append((args, a, more))
         return a
 
+    # The kit's start options (rekit::sdl::serves_setup): after --setup they are never an ask, so they print no messages.
+    START_OPTIONS = ("--windowed", "--window", "--nosound", "--hidden", "--write-dir", "--ready-file", "--with", "--then-play")
+
     def stray():
         """The asks with anything on stdout but messages, `done` last and only there. One that was killed or whose
         pipe was closed ends early: its whole lines are messages."""
@@ -213,7 +216,7 @@ def _checks(program, env, scratch, game=None):
         for args, a, more in asked:
             early = "gone_at" in more or "kill_at" in more
             lines = a.messages[:-1] if "kill_at" in more else a.messages
-            if (None in lines) if early else (not a.clean() and args[0].startswith("--")):
+            if (None in lines) if early else (not a.clean() and args[0].startswith("--") and args[0] not in START_OPTIONS):
                 out.append(" ".join(str(w) for w in args))
         return out
 
@@ -252,6 +255,12 @@ def _checks(program, env, scratch, game=None):
     yield not (scratch / "empty").exists() and not (scratch / "x").exists(), "break: nor do wrong arguments"
     a = run("empty", ["x"])
     yield a.code == 2 and not a.lines, "break: --setup x (not a verb) is the usage, exit 2, as before (%s)" % a
+    # A launcher's start option first is the screen's in the kit (serves_setup), never a verb: this game has no such
+    # options, so it is the usage, exit 2, as before; nothing written.
+    for start in (["--write-dir", scratch / "wd"], ["--hidden"], ["--windowed"], ["--ready-file", scratch / "rf"]):
+        a = run("empty", start)
+        yield a.code == 2 and not a.lines and not (scratch / "wd").exists() and not (scratch / "rf").exists(), \
+            "break: --setup %s is a start option, not a verb: the usage, exit 2 (%s)" % (start[0], a)
     a = run("empty", ["--describe2"])
     yield a.refused() and a.last.get("summary") == "not a setup this game answers", "break: --setup --describe2 is not one it answers (%s)" % a
     for hook in ("MECHWARRIOR_SETUP_PICK", "REKIT_SETUP_GO"):

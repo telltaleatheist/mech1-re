@@ -81,7 +81,7 @@ int main(int argc,char **argv)
         argc-=2;break;
     }
     /* The launcher's asks about the setup, answered on stdout alone, before anything else of a start. */
-    if (argc>=3 && !strcmp(argv[1],"--setup") && MwSetupServedAsk(argv[2]))
+    if (argc>=3 && !strcmp(argv[1],"--setup") && MwSetupServedAsk(argc-2,argv+2))
     {
         MwSdlPrepareNotices(false);
         return MwSetupServe(argc-2,argv+2);
