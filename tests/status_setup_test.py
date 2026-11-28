@@ -176,7 +176,7 @@ def main():
     st = json.loads(lines[0]) if len(lines) == 1 else {}
     check(st.get("kit") == 1 and st.get("game") == "mech1", "--status: kit 1, game mech1")
     check(st.get("files", {}).get("state") in ("missing", "ready", "incomplete"), "--status: a state")
-    check(st.get("setup") == 1, "--status: the setup is served")
+    check(st.get("setup") == 2, "--status: the setup is served, --shared too (setup 2)")
     check("story import" in st.get("first_run", {}).get("pending", []), "--status: the story import pending")
     check(tree(work) == before, "break: --status wrote nothing (no player folder, no log)")
     check(took < 5, "--status answered in %.2f s" % took)

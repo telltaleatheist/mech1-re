@@ -67,9 +67,10 @@ writes nothing; `mw1r --setup` sets the game up and exits 0 ready,
 
 ### The setup served to the launcher
 
-`mw1r --setup` followed by `--describe`, `--search`, `--look <pick>` or
-`--install <pick> [--folder <dir>]` is the setup for the launcher's own
-screens (the kit's `rekit/sdl/setup_serve.h`; `--status` says `"setup": 1`).
+`mw1r --setup` followed by `--describe`, `--search`, `--look <pick>`,
+`--install <pick> [--folder <dir>]` or `--shared [--folder <dir>]` is the
+setup for the launcher's own screens (the kit's `rekit/sdl/setup_serve.h`;
+`--status` says `"setup": 2`, the 2 for `--shared`).
 It opens no window and no picker. It answers on stdout with JSON lines and
 nothing else, the last one with `done`, and exits 0 (ready), 1 (cancelled) or
 2 (failed). `MwSetupServe` (`src/SDL/SDLSetup.cpp`) answers with the setup
@@ -83,11 +84,20 @@ screen's.
   answers the player's own when that is ready and the copy in use isn't.
 - `--folder` names the game's own folder: the kit marks it, refuses one that
   holds other things or is another game's, and installs to its `install`.
+- `--shared` copies another family game's install of the catalog's 1989
+  download (the MW1 Remake's, say) instead of the launcher downloading it
+  again: each file is checked against `src/Setup/SourceFiles1989.h` and the
+  copy is remembered as after an install. With none to copy from it answers
+  "no other game holds these original files", exit 2, and the launcher
+  downloads as before.
 - A `cancel` line on stdin stops a look or an install at its next progress
   step. What was copied is removed; a folder named with `--folder` keeps the
   kit's mark. A launcher that closes the pipe stops nothing.
-- Wrong arguments get one `done` line saying what is wrong, and exit 2.
-  Anything else after `--setup` is the usage and exit 2. So is an ask with a
+- Wrong arguments get one `done` line saying what is wrong, and exit 2. Any
+  other `--` word after `--setup` but `--then-play` (a later launcher's, or one
+  of the kit's this game doesn't answer) gets one `done` line, "not a setup
+  this game answers", and exit 2: it never starts the game or the screen and
+  writes nothing. Anything else after `--setup` is the usage and exit 2. So is an ask with a
   test's hook (`MECHWARRIOR_SETUP_PICK`, `REKIT_SETUP_GO`) set and
   `MECHWARRIOR_SAVE_DIRECTORY` not: one line, exit 2.
 - What a look or an install says besides its answer (the file check's line)

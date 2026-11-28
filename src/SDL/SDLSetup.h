@@ -10,12 +10,13 @@
 
 /* --status: one JSON line on stdout, exit 0; no window, nothing written. */
 int MwSetupPrintStatus(void);
-/* `--setup --describe | --search | --look <pick> | --install <pick> [--folder <dir>]`: the setup on the launcher's own
- * screens (the kit's rekit/sdl/setup_serve.h). JSON lines on stdout and nothing else there, the last one `done`; no
- * window, no picker. A "cancel" line on stdin stops a look or an install. MwSetupServedAsk: whether the word after
- * --setup is one of these. MwSetupServe answers; `words` are the ask and what follows it. What it installs is
- * remembered as after the setup screen. Returns the launcher contract's exit; wrong arguments get one line saying so
- * and exit 2. */
+/* `--setup --describe | --search | --look <pick> | --install <pick> [--folder <dir>] | --shared [--folder <dir>]`: the
+ * setup on the launcher's own screens (the kit's rekit/sdl/setup_serve.h). JSON lines on stdout and nothing else there,
+ * the last one `done`; no window, no picker. A "cancel" line on stdin stops a look, an install or a copy.
+ * MwSetupServedAsk: whether the word after --setup is a verb, `--` and anything but --then-play (the menu's CHANGE): one
+ * it doesn't answer is told "not a setup this game answers", exit 2, and never starts the game or the screen.
+ * MwSetupServe answers; `words` are the ask and what follows it. What it installs or copies is remembered as after the
+ * setup screen. Returns the launcher contract's exit; wrong arguments get one line saying so and exit 2. */
 bool MwSetupServedAsk(const char *arg);
 int MwSetupServe(int count,char **words);
 /* No player at this run: a hidden or scripted one (MW1O_HIDDEN, an offscreen

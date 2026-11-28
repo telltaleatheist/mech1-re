@@ -207,6 +207,12 @@ std::string take_copy(const std::string& picked, const std::string& user, std::s
 std::string wrong_ask(const std::vector<std::string>& args) {
   const std::string& ask = args[0];
   const std::size_t n = args.size();
+  if (ask == "--shared")
+    return n == 1 || (n == 3 && args[1] == "--folder" && !args[2].empty()) ? ""
+                                                                          : "--setup --shared takes --folder and a folder, or nothing.";
+  // Any other verb (the kit's --copies, --add and --first-run among them: their hooks aren't set) is answered as the
+  // kit answers a game without the hook, before anything of a start is done.
+  if (ask != "--describe" && ask != "--search" && ask != "--look" && ask != "--install") return "not a setup this game answers";
   if (ask == "--describe" || ask == "--search") return n == 1 ? "" : "--setup " + ask + " takes nothing after it.";
   if (n < 2 || args[1].empty()) return "--setup " + ask + " needs the pick.";
   if (ask == "--look") return n == 2 ? "" : "--setup --look takes the pick and nothing after it.";
@@ -373,7 +379,7 @@ int MwSetupPrintStatus(void) {
   // The files, for a copy that is ready and has nothing else to be said of it.
   if (st.state == rekit::Status::kReady && st.note.empty())
     st.note = setup::files_status_note(setup::check_folder(st.where, setup::story_imported(user)));
-  st.setup = rekit::kServedSetup;  // MwSetupServe answers the launcher
+  st.setup = rekit::sdl::served_setup(kit_game(user, "", false));  // MwSetupServe answers the launcher, --shared too
   std::printf("%s\n", rekit::status_json(st).c_str());
   std::fflush(stdout);
   return 0;
@@ -404,9 +410,7 @@ void MwSetupRecordProgram(void) {
 }
 
 bool MwSetupServedAsk(const char* arg) {
-  for (const char* ask : {"--describe", "--search", "--look", "--install"})
-    if (!std::strcmp(arg, ask)) return true;
-  return false;
+  return arg[0] == '-' && arg[1] == '-' && std::strcmp(arg, "--then-play") != 0;
 }
 
 int MwSetupServe(int count, char** words) {
@@ -420,7 +424,7 @@ int MwSetupServe(int count, char** words) {
   const std::string user = setup::user_folder();
   if (user.empty()) return refuse_ask("There is no folder for the player's files.");
   try {
-    if (args[0] == "--look" || args[0] == "--install") open_served_log(user);
+    if (args[0] == "--look" || args[0] == "--install" || args[0] == "--shared") open_served_log(user);
     const std::string remembered = setup::remembered_folder(user);
     std::string in_use;
     if (args[0] == "--search") {

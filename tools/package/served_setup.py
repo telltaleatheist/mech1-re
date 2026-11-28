@@ -176,7 +176,11 @@ COPY_PARTS = ("look and install of a copy, its words and what is amiss with its 
               "a cancel, the launcher gone, two installs at once, a kill in mid copy",
               "a copy without MW_MAIN.EXE, and what --search answers when a copy is in use",
               "--folder, ours and other people's folders",
-              "folder names with accents and Japanese, through --look, --install and --status")
+              "folder names with accents and Japanese, through --look, --install and --status",
+              "--shared: another family game's install of the 1989 download copied in, a damaged one passed over")
+
+# The 1989 download the install's file list is of (src/Setup/SourceFiles1989.h): its "source <sha256> <name>" line.
+SOURCE_LIST = Path(__file__).resolve().parents[2] / "src" / "Setup" / "SourceFiles1989.h"
 
 
 SKIP = object()  # what a check part yields when it can't run without the game
@@ -209,7 +213,7 @@ def _checks(program, env, scratch, game=None):
         for args, a, more in asked:
             early = "gone_at" in more or "kill_at" in more
             lines = a.messages[:-1] if "kill_at" in more else a.messages
-            if (None in lines) if early else (not a.clean() and args[0] in ("--describe", "--search", "--look", "--install")):
+            if (None in lines) if early else (not a.clean() and args[0].startswith("--")):
                 out.append(" ".join(str(w) for w in args))
         return out
 
@@ -221,7 +225,7 @@ def _checks(program, env, scratch, game=None):
             st = {}
         return st if "files" in st else {"files": {"state": "no answer", "where": ""}}
 
-    yield status("empty").get("setup") == 1, "--status says the setup is served"
+    yield status("empty").get("setup") == 2, "--status says the setup is served, --shared too (setup 2)"
     d = run("empty", ["--describe"])
     yield d.clean() and len(d.lines) == 1 and d.code == 0 and d.last.get("ok") and d.last.get("title") == "MechWarrior 1" and \
         d.last.get("pick_words") and d.last.get("find_sub") and d.last.get("find_words"), "describe: the words on stdout alone (%s)" % d
@@ -246,9 +250,10 @@ def _checks(program, env, scratch, game=None):
         a = run("empty", bad)
         yield a.refused(), "break: %s: one line saying why, exit 2 (%s)" % (" ".join(str(w) for w in bad).replace(str(notgame), "PICK"), a)
     yield not (scratch / "empty").exists() and not (scratch / "x").exists(), "break: nor do wrong arguments"
-    for other in (["--bogus"], ["x"], ["--describe2"]):
-        a = run("empty", other)
-        yield a.code == 2 and not a.lines, "break: --setup %s is the usage, exit 2, as before (%s)" % (other[0], a)
+    a = run("empty", ["x"])
+    yield a.code == 2 and not a.lines, "break: --setup x (not a verb) is the usage, exit 2, as before (%s)" % a
+    a = run("empty", ["--describe2"])
+    yield a.refused() and a.last.get("summary") == "not a setup this game answers", "break: --setup --describe2 is not one it answers (%s)" % a
     for hook in ("MECHWARRIOR_SETUP_PICK", "REKIT_SETUP_GO"):
         own = asking_env(env, scratch / "empty")
         del own["MECHWARRIOR_SAVE_DIRECTORY"]
@@ -268,6 +273,21 @@ def _checks(program, env, scratch, game=None):
     a = run("look", ["--look", scratch / "nowhere"])
     yield a.clean() and a.code == 2 and a.last.get("summary"), "look: nothing is there (%s)" % a
     yield tree(scratch / "look") == [], "break: nothing made in the player's folder but the log"
+
+    # A verb it doesn't answer (one from a later launcher, or one of the kit's whose hook isn't set) is told so, exit 2:
+    # never the game, never the screen, nothing written.
+    for verb in (["--bogus"], ["--copies"], ["--add", scratch / "nowhere"], ["--first-run", "movies"]):
+        a = run("verbs", verb)
+        yield a.clean() and len(a.lines) == 1 and a.code == 2 and not a.last.get("ok") and \
+            a.last.get("summary") == "not a setup this game answers", "verbs: %s is not one it answers (%s)" % (verb[0], a)
+    a = run("verbs", ["--shared", "--nonsense"])
+    yield a.clean() and a.code == 2 and "--shared takes" in a.last.get("summary", ""), "break: --shared with words it doesn't take (%s)" % a
+    yield tree(scratch / "verbs") == [] and not (scratch / "verbs").exists(), "verbs: nothing made, not even the player's folder"
+    # --shared with no other family game's install: the launcher downloads, as before.
+    a = run("share0", ["--shared"])
+    yield a.clean() and a.code == 2 and not a.last.get("ok") and a.last.get("summary") == "no other game holds these original files", \
+        "shared: no other game's copy (%s)" % a
+    yield tree(scratch / "share0") == [] and not remembered(scratch / "share0"), "shared: nothing copied, nothing remembered"
 
     if not game:
         yield not stray(), "break: every ask: nothing on stdout but its messages %s" % stray()
@@ -295,7 +315,7 @@ def _checks(program, env, scratch, game=None):
     yield same(remembered(user), install), "install: remembered in MechWarrior.ini"
     yield sorted(os.listdir(str(user))) == ["MechWarrior.ini", "install", "setup.log"], "install: nothing else left"
     st = status("user")
-    yield st["files"]["state"] == "ready" and same(st["files"]["where"], install) and st.get("setup") == 1, "install: --status is ready there"
+    yield st["files"]["state"] == "ready" and same(st["files"]["where"], install) and st.get("setup") == 2, "install: --status is ready there"
     written = (user / "MechWarrior.ini").stat().st_mtime_ns
     a = run("user", ["--look", install])
     yield a.clean() and a.last.get("in_place") and a.code == 0 and same(a.last.get("where"), install), "look: the install itself is in place (%s)" % a
@@ -393,6 +413,31 @@ def _checks(program, env, scratch, game=None):
         "other characters: --folder, and it is remembered (%s)" % a
     st = status(far_user)
     yield st["files"]["state"] == "ready" and same(st["files"]["where"], drive / "install"), "other characters: --status says that folder"
+    # --shared: the MW1 Remake's install of the 1989 download, in the family's settings folder (asking_env's home), is
+    # copied in, each file checked against the list, and remembered. A damaged copy of it is passed over first.
+    source = re.search(r"(?m)^source ([0-9a-f]{64}) (\S+)$", SOURCE_LIST.read_text(encoding="utf-8"))
+    home = scratch / "home"
+    family = home / ("BattleTech" if os.name == "nt" else "Library/Application Support/BattleTech" if sys.platform == "darwin"
+                     else "share/BattleTech")
+    sibling = family / "MechWarrior 1 Remake" / "install"
+    shutil.copytree(str(game), str(sibling))
+    (sibling / "rebuild-source.txt").write_text("sha256=%s\nname=%s\nat=2026-11-28\n" % source.groups(), encoding="utf-8")
+    damaged = any_case(sibling, "PHAPCK.TBL")
+    good = damaged.read_bytes()
+    damaged.write_bytes(good[:-1] + bytes([good[-1] ^ 0xFF]))
+    a = run("share1", ["--shared"])
+    yield a.clean() and a.code == 2 and not a.last.get("ok") and not (scratch / "share1" / "install").exists() and \
+        not remembered(scratch / "share1"), "shared: a copy with a damaged file is passed over, nothing left behind (%s)" % a
+    damaged.write_bytes(good)
+    a = run("share1", ["--shared"])
+    into = scratch / "share1" / "install"
+    yield a.clean() and a.code == 0 and a.last.get("ok") and same(a.last.get("where"), into) and same(remembered(scratch / "share1"), into), \
+        "shared: the other game's copy, copied in and remembered (%s)" % a
+    yield (into / "BTECH.EXE").is_file() and "NEV_UNIV.EXE" not in [f.upper() for f in os.listdir(str(into))] and \
+        "copied_from=" in (into / "rebuild-source.txt").read_text(encoding="utf-8"), "shared: the listed files, and where they came from"
+    st = status("share1")
+    yield st["files"]["state"] == "ready" and same(st["files"]["where"], into), "shared: --status ready there"
+    shutil.rmtree(str(family / "MechWarrior 1 Remake"))
     yield not stray(), "break: every ask (%d): nothing on stdout but its messages %s" % (len(asked), stray())
 
 

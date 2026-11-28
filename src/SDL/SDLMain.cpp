@@ -119,7 +119,7 @@ int main(int argc,char **argv)
     {const char *name="mw1r";  /* the shipped program's name (an AppImage starts it as AppRun) */
     fprintf(help?stdout:stderr,"Usage: %s [<game folder> [existing capture directory]] [--support-pilot DIRECTORY | --no-support-pilot] [--data DIRECTORY]\n"
         "       %s --status | --setup | --setup --then-play [<game folder before>]\n"
-        "       %s --setup --describe | --search | --look PICK | --install PICK [--folder DIRECTORY]\n"
+        "       %s --setup --describe | --search | --look PICK | --install PICK [--folder DIRECTORY] | --shared [--folder DIRECTORY]\n"
         "Without a game folder: the one remembered in the player's MechWarrior.ini or the player's own copy, else the\n"
         "setup (pick your copy, its folder or the archive it came in: it is copied beside the saves); the log and F12\n"
         "captures then go beside the saves. --status prints what is found as JSON; --setup only sets the game up, with more words as the launcher asks it;\n"
