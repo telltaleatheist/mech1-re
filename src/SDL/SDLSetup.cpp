@@ -5,6 +5,7 @@
 #include "Setup/FileCheck.h"
 #include "Setup/ProgramRecord.h"
 #include "Setup/Setup.h"
+#include "Setup/SourceFiles1989.h"
 
 #include "mechwarrior/problem.h"
 
@@ -12,6 +13,7 @@
 #include <rekit/sdl/pickers.h>
 #include <rekit/sdl/setup_screen.h>
 #include <rekit/sdl/setup_serve.h>
+#include <rekit/shared_original.h>
 #include <rekit/sources.h>
 #include <rekit/status.h>
 
@@ -118,6 +120,11 @@ rekit::sdl::Game kit_game(const std::string& user, const std::string& in_use, bo
   g.original_catalogs.assign(std::begin(setup::kOriginalCatalogs), std::end(setup::kOriginalCatalogs));
   g.catalog_keys = {setup::kCatalogKey}, g.original_key = setup::kOriginalKey;
   g.version = setup::build_tag();
+  // The files the catalog's 1989 download unpacks to, as the install keeps them (SourceFiles1989.h): another family
+  // game's install made from that download is copied, each file checked, before it is downloaded again. The list is
+  // the program's own; if it ever didn't read, nothing would be copied and the download would be offered as before.
+  if (std::string why; !rekit::parse_source_files(kMw1989SourceFiles, &g.source_files, &why))
+    std::fprintf(stderr, "setup: the 1989 download's list of files does not read: %s\n", why.c_str());
   const std::string pdir = program_dir();
   const bool imported = setup::story_imported(user);
   g.search = [user, pdir, in_use, imported, served] {

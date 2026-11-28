@@ -13,6 +13,7 @@
 #include <rekit/hash.h>
 #include <rekit/sdl/pickers.h>
 #include <rekit/sdl/setup_screen.h>
+#include <rekit/shared_original.h>
 #include <rekit/sign.h>
 #include <SDL3/SDL.h>
 
@@ -119,6 +120,17 @@ void recipe(const fs::path& work) {
         "the recipe checks the catalog's signature against the launcher's key");
   check(g.original_key == "mw1r", "the recipe's entry is the Rebuild's (mw1r), not the Remake's (mw1)");
   check(g.version == setup::build_tag(), "the recipe's version is the build's release tag (\"" + g.version + "\")");
+  // The 1989 download's files (SourceFiles1989.h), for a copy from another family game's install: the catalog's zip,
+  // rooted at BTECH.EXE's folder, NEV_UNIV.EXE left out as the install leaves it out.
+  const auto& sf = g.source_files;
+  const auto named = [&sf](const char* path) {
+    return !sf.empty() && std::any_of(sf[0].files.begin(), sf[0].files.end(), [path](const rekit::SourceFile& f) { return f.path == path; });
+  };
+  check(sf.size() == 1 && sf[0].name == "MechWarrior_1989.zip" &&
+            sf[0].sha256 == "4a021357987a77b8d81f55b63a3f5bfc2719cf921803f499a83015884ab4e2c2",
+        "the recipe lists the files of one source, the catalog's 1989 zip");
+  check(!sf.empty() && sf[0].files.size() == 126 && named("BTECH.EXE") && named("MW_MAIN.EXE") && !named("NEV_UNIV.EXE"),
+        "its 126 files, BTECH.EXE and MW_MAIN.EXE at the top, NEV_UNIV.EXE left out");
   // What an update backs up, as the folder is at backup time: a game saved after the start is in it.
   const fs::path user = work / "user";
   fs::create_directories(user);
