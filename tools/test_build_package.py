@@ -453,6 +453,27 @@ class BackgroundAppTests(unittest.TestCase):
             self.assertFalse(ran[0].exists())
             self.assertEqual(self.files(app), before)
 
+    @unittest.skipIf(sys.platform != "darwin", "ditto")
+    def test_the_images_hold_the_games_folder_and_the_old_name_one_the_app_at_its_top(self):
+        def entries(stage):  # what an image's top shows, not what is inside the app
+            return sorted(str(p.relative_to(stage)) + ("@" if p.is_symlink() else "") for p in stage.rglob("*")
+                          if not any(part.endswith(".app") for part in p.relative_to(stage).parts[:-1]))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            app = self.app(directory)
+            readme = root / "README.txt"
+            readme.write_text("read me")
+            staged = build_package.stage_dmg(root / "dmg", app, readme, build_package.APP_NAME)
+            folder = build_package.APP_NAME
+            self.assertEqual(entries(root / "dmg"), sorted(["Applications@", folder, f"{folder}/{app.name}", "Read me.txt"]))
+            self.assertEqual(staged, root / "dmg" / folder / app.name)
+            self.assertEqual(os.readlink(root / "dmg/Applications"), "/Applications")
+            flat = build_package.stage_dmg(root / "dmg-flat", app, readme, None)
+            self.assertEqual(entries(root / "dmg-flat"), sorted(["Applications@", app.name, "Read me.txt"]))
+            self.assertEqual(flat, root / "dmg-flat" / app.name)
+            self.assertEqual(self.files(staged), self.files(app))
+            self.assertEqual(self.files(flat), self.files(app))
+
     @unittest.skipIf(sys.platform != "darwin", "A Mac's apps and signatures")
     def test_the_copy_of_a_runtime_signed_app_has_no_runtime(self):
         def flags(app):

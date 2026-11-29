@@ -224,8 +224,13 @@ its old name is no longer fetched.
   libraries, the program and the app are signed with
   `tools/package/mechwarrior.entitlements` (no exceptions to the hardened
   runtime) and checked with `codesign --verify --deep --strict`, before the
-  smoke test, so what is started is what ships. The dmg holds the app, a link
-  to Applications and the read-me.
+  smoke test, so what is started is what ships. The dmg holds the game's
+  folder, `MechWarrior 1 Rebuild/` with only the app in it, a link to
+  Applications and the read-me: the folder dragged to Applications is the
+  game's folder, where its game files go (`install/`, beside the app). The
+  old-name image (`MW1-Rebuild-<label>-mac.dmg`, Old names) is flat, the app at
+  its top: released copies' updates take only an app there, and kit 5f8c7b9's
+  takes either.
   - Without a signing identity (a check build, CI), everything is signed ad
     hoc and the first start needs right-click, Open.
   - With one, re-setup-kit's `tools/macos/sign_notarize.sh` signs instead

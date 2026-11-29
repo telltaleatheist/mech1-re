@@ -787,6 +787,22 @@ def build_rpaths(otool_lines):
     return list(dict.fromkeys(m.group(1) for m in found if m))
 
 
+def stage_dmg(stage, app, readme, folder):
+    """A disk image's folder: the game's folder `folder` holding only the app (so the folder dragged to Applications is
+    the game's: the kit's DESIGN.md, Where a game lives), or with folder None the app itself at the top (flat: the
+    old-name image, which released copies' updates read). The Applications link and the read-me beside it. Returns
+    the app's path in it."""
+    if stage.exists():
+        shutil.rmtree(stage)
+    stage.mkdir()
+    holder = stage / folder if folder else stage
+    holder.mkdir(exist_ok=True)
+    run("ditto", str(app), str(holder / app.name))
+    (stage / "Applications").symlink_to("/Applications")
+    shutil.copy2(readme, stage / "Read me.txt")
+    return holder / app.name
+
+
 def package_mac(root, build, sdl, output, label, game):
     """MechWarrior 1 Rebuild.app and Mech1-v<X.Y.Z>-mac.dmg (with its flat old-name copy, MW1-Rebuild-<label>-mac.dmg): the program in Contents/MacOS, data/,
     MechWarrior.ini and the notices in Contents/Resources (SDL_GetBasePath), the libraries in
@@ -872,20 +888,16 @@ def package_mac(root, build, sdl, output, label, game):
     # Released copies (up to 1.1.2) update from MW1-Rebuild-<tag>-mac.dmg and take only an .app at its root: that
     # image stays flat, its own image of the same signed app, never a byte copy of the new one.
     flat = output / old_name(label, "mac.dmg")
-    for image, stage_name in ((dmg, "dmg"), (flat, "dmg-flat")):
+    # The new image: "MechWarrior 1 Rebuild/" holding only the app (kit 5f8c7b9's update reads it), the Applications
+    # link and the read-me beside it. The old-name image: flat.
+    for image, stage_name, folder in ((dmg, "dmg", APP_NAME), (flat, "dmg-flat", None)):
         dmg_stage = output / stage_name
-        for old in (dmg_stage, image):
-            if old.is_dir():
-                shutil.rmtree(old)
-            elif old.exists():
-                old.unlink()
-        dmg_stage.mkdir()
-        run("ditto", str(app), str(dmg_stage / app.name))
-        (dmg_stage / "Applications").symlink_to("/Applications")
-        shutil.copy2(resources / "README.txt", dmg_stage / "Read me.txt")
+        if image.exists():
+            image.unlink()
+        staged = stage_dmg(dmg_stage, app, resources / "README.txt", folder)
         check_paths(root, dmg_stage, root, sdl)
-        check_notices(dmg_stage / app.name / "Contents/Resources/licenses")
-        check_files_record(dmg_stage / app.name / "Contents/Resources")
+        check_notices(staged / "Contents/Resources/licenses")
+        check_files_record(staged / "Contents/Resources")
         run("hdiutil", "create", "-volname", APP_NAME, "-srcfolder", str(dmg_stage), "-ov", "-format", "UDZO", str(image),
             stdout=subprocess.DEVNULL)
         shutil.rmtree(dmg_stage)
