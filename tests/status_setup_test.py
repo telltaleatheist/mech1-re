@@ -18,6 +18,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "package"))
@@ -54,24 +55,28 @@ def then_play(program, args, env, timeout=60):
 
 
 def start(program, args, env, timeout=60):
-    """A start that plays (hidden, through the test's drivers), stopped once its log names the game files."""
+    """A start that plays (hidden, through the test's drivers), stopped once its log names the game files. The log's
+    lines, then what it printed (the kit's setup screen says its steps on stdout)."""
     log = os.path.join(env["MECHWARRIOR_SAVE_DIRECTORY"], "mechwarrior.log")
     if os.path.exists(log):
         os.remove(log)
-    p = subprocess.Popen([program] + args, env=env, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL)
+    printed = tempfile.TemporaryFile()
+    p = subprocess.Popen([program] + args, env=env, stdout=printed, stderr=subprocess.STDOUT)
     end = time.monotonic() + timeout
     lines = []
     while time.monotonic() < end:
         done = p.poll() is not None
         lines = open(log, errors="replace").read().splitlines() if os.path.exists(log) else []
-        if done or any(l.startswith("setup: game files ") for l in lines):
+        if done or any(l.startswith("setup: game files ") and not l.startswith("setup: game files into ") for l in lines):
             break
         time.sleep(0.2)
     if p.poll() is None:
         p.kill()
     p.wait()
-    return open(log, errors="replace").read().splitlines() if os.path.exists(log) else lines
+    printed.seek(0)
+    said = printed.read().decode("utf-8", "replace").splitlines()
+    printed.close()
+    return (open(log, errors="replace").read().splitlines() if os.path.exists(log) else lines) + said
 
 
 def find_any_case(folder, name):
@@ -299,6 +304,36 @@ def game_folder(a, work, base, game):
           "break: an install/ this setup didn't make (no mechwarrior-install.txt): not moved")
 
 
+def found_first_run(a, work, base, game):
+    """A first start with a copy already on this computer (a stand-in home's MechWarrior folder), nothing chosen yet and
+    no click: the kit's own first-start search finds it and sets it up at once, with no confirm, and the game plays
+    from it. (Before, the game's own search handed the find to the screen to look at, with INSTALL to press.)"""
+    home = os.path.join(work, "ff-home")
+    copy = os.path.join(home, "MechWarrior")
+    shutil.copytree(game, copy)
+    user = os.path.join(work, "ff-user")
+    env = {k: v for k, v in base.items() if k != "MECHWARRIOR_SETUP_PICK"}
+    env.update(HOME=home, APPDATA=home, LOCALAPPDATA=home, XDG_DATA_HOME=os.path.join(home, "share"), CFFIXED_USER_HOME=home,
+               MECHWARRIOR_SAVE_DIRECTORY=user, SDL_VIDEO_DRIVER="dummy", REKIT_SETUP_FRAMES="200000")
+    lines = start(a.program, [], env, timeout=120)
+    at = [l[len("setup: start: a copy found at "):].strip() for l in lines if l.startswith("setup: start: a copy found at ")]
+    install = os.path.join(user, "install")
+    check(at and os.path.samefile(at[0], copy), "a first start: the kit's search finds the copy (%s)" % (at[0] if at else "not said"))
+    plays = [l[len("setup: game files "):].strip() for l in lines
+             if l.startswith("setup: game files ") and not l.startswith("setup: game files into ")]
+    check(not any(l.startswith("setup: screen confirm") for l in lines) and os.path.isfile(os.path.join(install, "BTECH.EXE")) and
+          plays and os.path.exists(plays[0]) and os.path.samefile(plays[0], install),
+          "set up at once, no confirm, and it plays from the copy set up (%s)" % (plays[0] if plays else "never played"))
+    # After a chosen folder went missing, the search's find is offered first: the confirm, to copy in or pass over.
+    gone = os.path.join(work, "ff-gone")
+    os.makedirs(gone)
+    open(os.path.join(gone, "MechWarrior.ini"), "w").write("game_folder=" + os.path.join(work, "ff-moved-away") + "\n")
+    said = "\n".join(start(a.program, [], dict(env, MECHWARRIOR_SAVE_DIRECTORY=gone, REKIT_SETUP_FRAMES="60"), timeout=120))
+    check("setup: screen confirm" in said and "setup: start: a copy found at" not in said and
+          not os.path.exists(os.path.join(gone, "install")),
+          "break: the chosen folder gone: the find is offered (the confirm), nothing set up unasked")
+
+
 def main():
     # What the program answers may hold any character, and a Windows log's code page doesn't.
     sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
@@ -499,6 +534,7 @@ def main():
     stamps(a, work, base)
     if os.environ.get("MW1O_GAME"):
         game_folder(a, work, base, os.environ["MW1O_GAME"])
+        found_first_run(a, work, base, os.environ["MW1O_GAME"])
 
     shutil.rmtree(work, ignore_errors=True)
     print("%s (%d failed)" % ("FAILED" if failures else "passed", failures))

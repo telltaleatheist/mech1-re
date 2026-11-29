@@ -111,6 +111,74 @@ def check_first_run(executable, game, timeout=FIRST_RUN_SECONDS):
     print(f"First run from the package: story imported, the game reached its first input wait")
 
 
+def check_found_first_run(executable, game, timeout=FIRST_RUN_SECONDS):
+    """A first start with a copy already on this computer and no click: the setup's own first-start search finds it and
+    sets it up at once ("start: a copy found at"), with no confirm, and the game imports the story and reaches its
+    first input wait. The copy is in a stand-in home's MechWarrior folder (HOME); on Windows, whose search has no home
+    folder, beside a copy of the program's folder. (mw1r 1.1.2 and before searched first themselves and showed the find
+    with INSTALL to press.)"""
+    with tempfile.TemporaryDirectory(prefix="mw1-found-") as scratch:
+        scratch = Path(scratch)
+        saves, control, home = scratch / "saves", scratch / "control", scratch / "home"
+        for d in (saves, control, home):
+            d.mkdir()
+        headless = ({"MW1O_HIDDEN": "1", "SDL_MAC_BACKGROUND_APP": "1"} if sys.platform == "darwin"
+                    else {"SDL_VIDEO_DRIVER": "offscreen"})
+        env = dict(os.environ, **headless, SDL_AUDIO_DRIVER="dummy", RE_KIT_TEST="1", REKIT_SETUP_FRAMES="200000",
+                   MECHWARRIOR_SAVE_DIRECTORY=str(saves), MECHWARRIOR_DEBUG_CONTROL_DIRECTORY=str(control))
+        env.pop("MECHWARRIOR_SETUP_PICK", None)
+        program = Path(executable)
+        if sys.platform == "win32":
+            copy = scratch / "MechWarrior"
+            program = scratch / "package" / program.name
+            shutil.copytree(Path(executable).parent, program.parent)
+        else:
+            copy = home / "MechWarrior"
+            env.update(HOME=str(home), CFFIXED_USER_HOME=str(home), XDG_DATA_HOME=str(home / "share"))
+        shutil.copytree(game, copy)
+        log_path = scratch / "run.log"
+        reached = False
+        with open(log_path, "wb") as log:
+            game_process = subprocess.Popen([str(program)], cwd=scratch, env=env, stdout=log, stderr=subprocess.STDOUT)
+            deadline = time.monotonic() + timeout
+            try:
+                while time.monotonic() < deadline and game_process.poll() is None:
+                    try:
+                        json.loads((control / "status.json").read_text(encoding="latin-1"))
+                        reached = (saves / "story" / "import.json").is_file()
+                    except (OSError, ValueError):
+                        pass
+                    if reached:
+                        break
+                    time.sleep(0.1)
+            finally:
+                if game_process.poll() is None:
+                    if os.name == "nt":
+                        game_process.terminate()
+                    else:
+                        game_process.send_signal(signal.SIGTERM)
+                    try:
+                        game_process.wait(10)
+                    except subprocess.TimeoutExpired:
+                        game_process.kill()
+                        game_process.wait()
+        said = log_path.read_text(encoding="latin-1", errors="replace")
+        for extra in (saves / "mechwarrior.log",):
+            if extra.is_file():
+                said += extra.read_text(encoding="latin-1", errors="replace")
+        prefix = "setup: start: a copy found at "
+        at = [line[len(prefix):].strip() for line in said.splitlines() if line.startswith(prefix)]
+        found_it = bool(at) and Path(at[0]).resolve() == copy.resolve()
+        confirm = "setup: screen confirm" in said
+        set_up = (saves / "install" / "BTECH.EXE").is_file()
+        if not reached or not found_it or confirm or not set_up:
+            raise RuntimeError(f"Packaged first run with a copy found: reached the game {reached}, found line "
+                               f"{at[0] if at else None}, confirm shown {confirm}, set up {set_up}:\n" +
+                               "\n".join(said.splitlines()[-15:]))
+    print("First run from the package with a copy on this computer: found and set up at once (no confirm), story "
+          "imported, the game reached its first input wait")
+
+
 def check_served_setup(executable, game):
     """The setup as the launcher asks for it (tools/package/served_setup.py). Without the game the parts that need a
     copy are skipped, and said to be."""
@@ -152,6 +220,7 @@ def smoke(executable, game, architecture=None):
         check_served_setup(program, game)
         if game:
             check_first_run(program, game)
+            check_found_first_run(program, game)
 
 
 # re-setup-kit's Mac signing (its README, Mac signing): a Developer ID, the hardened runtime and

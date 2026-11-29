@@ -48,7 +48,10 @@ while that folder is still the game, else from the copy in the game's folder
 (`install/` beside the program: see below), else from the player's own copy
 (`install/` in the save directory). With none, re-setup-kit's setup
 screen opens first (`src/SDL/SDLSetup.cpp`, `src/Setup`), in the rebuild's
-theme (`data/setup`): FIND THE GAME looks on the computer, then asks; the
+theme (`data/setup`). On a first start (nothing chosen yet) its own search
+looks on the computer and sets a copy it finds up at once; after a chosen
+folder went missing, the copy found is offered first. FIND THE GAME looks on
+the computer, then asks; the
 player picks their copy of MechWarrior (its `BTECH.EXE` or `MW_MAIN.EXE`, its
 folder through one of its files, or the archive it came in, such as a .zip);
 "Use these game files?" copies it into the game's folder's `install/`, or
@@ -293,7 +296,8 @@ any of this. What fails a step stops the release.
 
    SDL is the pinned commit (`.github/workflows/linux.yml` names it). Visual
    Studio's `cmake` must be the first on Windows' PATH. Each run must end with
-   its smoke test, the first run and the served setup passed, none skipped.
+   its smoke test, the first run (also with a copy found on the computer,
+   set up at once) and the served setup passed, none skipped.
    The dmg must also pass `spctl -a -vv -t install` and
    `xcrun stapler validate`.
 4. Put the five packages in one empty folder (`-win64.zip`, `-Setup.exe`,

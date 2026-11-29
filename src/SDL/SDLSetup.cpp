@@ -182,8 +182,11 @@ std::string run_screen(bool setupOnly, const std::string& found, bool searched, 
   rekit::sdl::SetupOptions o;
   o.hidden = unattended();
   o.user_folder = user, o.default_out = game_install(user), o.program_dir = program_dir();
-  if (searched) o.look_first = found;  // found by the search: offered, to copy in or pass over
-  else if (!found.empty()) {
+  // Found by the search. A first start (no game folder chosen yet) leaves it to the kit's own first-start search, which
+  // sets that copy up at once; after a chosen folder went missing it is offered, to copy in or pass over.
+  if (searched) {
+    if (mwSdlGameFolder[0]) o.look_first = found;
+  } else if (!found.empty()) {
     o.in_use = found, o.play_button = !setupOnly && setup::check_install(found, setup::story_imported(user)).state == rekit::Status::kReady;
     const std::string files = say_files(setup::check_folder(found, setup::story_imported(user)));
     if (!files.empty()) o.notice = "The files in use: " + files;
