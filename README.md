@@ -19,7 +19,7 @@ recorded runs of this program itself; the original of 1990, run under DOSBox-X, 
 eight that were compared. What is checked and what isn't is in [the runtime status](docs/RUNTIME_STATUS.md). The aim is
 for it to play as the original does.
 
-**Status:** 1.1.2 is out for Windows, macOS and Linux on the
+**Status:** 1.2.0 is out for Windows, macOS and Linux on the
 [Releases page](https://github.com/telltaleatheist/mech1-re/releases). What is known to differ from the original, and
 what no one has played yet, is in its notes. Your own copy of the game is needed (below): the first start finds it or
 asks you where it is.
@@ -31,8 +31,10 @@ copy of MechWarrior for DOS, so you need one to play: the 1989 release or the on
 ([which files that is](docs/SUPPORTED_VERSIONS.md)).
 
 The first start looks for it on your computer, or lets you pick its `BTECH.EXE`, any file in its folder, or the archive
-it came in. It copies the game into your own folder and plays from there. Your copy is never changed. If some of its
-files are missing, damaged or unlike the ones this project knows, the setup says so and you can still go on.
+it came in. It copies the game into an `install` folder beside the program and plays from there, and copies the
+campaigns saved in your copy (its `.GAM` files) into your saves folder. Your copy is never changed. If a file the game
+needs is missing, the setup names it and the copy isn't played; if some files are damaged or unlike the ones this
+project knows, the setup says so and you can still go on.
 
 ## Playing
 
