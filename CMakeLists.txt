@@ -549,6 +549,10 @@ if(MECHWARRIOR_BUILD_SDL)
             add_test(NAME read_only_install COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/read_only_install_test.py"
                 --port $<TARGET_FILE:mechwarrior> --work "${CMAKE_CURRENT_BINARY_DIR}/read_only_install_work")
             set_tests_properties(read_only_install PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+            # The game's files are never written: the traces and a start leave a writable copy byte-identical.
+            add_test(NAME never_written COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/never_written_test.py"
+                --port $<TARGET_FILE:mechwarrior> --work "${CMAKE_CURRENT_BINARY_DIR}/never_written_work")
+            set_tests_properties(never_written PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
             add_test(NAME exe_free COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/tools/trace/exe_free.py"
                 --port $<TARGET_FILE:mechwarrior> --work "${CMAKE_CURRENT_BINARY_DIR}/exe_free_work")
             set_tests_properties(exe_free PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 3600)
