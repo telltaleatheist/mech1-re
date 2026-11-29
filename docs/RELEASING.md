@@ -62,8 +62,13 @@ folder is marked `game=mw1r`, and the family folder is recorded when it
 already sits in one. A build that is no release, or a folder holding other
 files, uses `install/` in the save directory instead; the log says which and
 why. A Mac app started from directly in an Applications folder first moves
-into `<family folder>/MechWarrior 1 Rebuild/` and starts again from there. The
-original, folder or archive, is only read. A copy needs `MW_MAIN.EXE` until
+into `<family folder>/MechWarrior 1 Rebuild/` and starts again from there.
+A copy an earlier release set up in the save directory's `install/` (its
+`mechwarrior-install.txt`) moves once into the game's folder's `install/` on
+the first start that has one, while it is the copy in use; `game_folder` is
+pointed at it. A player's own copy, or a folder that is already there, stays
+where it is. The save directory itself moved first, out of an older
+`MicroProse/` folder. The original, folder or archive, is only read. A copy needs `MW_MAIN.EXE` until
 the story is imported. The log (`mechwarrior.log`) and F12 captures go beside
 the saves. With a game folder on the command line nothing changes. A hidden
 run never opens the screen, except a check's (`REKIT_SETUP_FRAMES`, driven by

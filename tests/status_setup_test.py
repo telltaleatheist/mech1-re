@@ -50,10 +50,15 @@ def run(program, args, env, timeout=60):
 def then_play(program, args, env, timeout=60):
     """--setup --then-play (the menu's CHANGE): it plays once the setup is done, so it is stopped once its log, beside
     the saves, names the game files it plays from (or it has ended). The log's lines."""
+    return start(program, ["--setup", "--then-play"] + args, env, timeout)
+
+
+def start(program, args, env, timeout=60):
+    """A start that plays (hidden, through the test's drivers), stopped once its log names the game files."""
     log = os.path.join(env["MECHWARRIOR_SAVE_DIRECTORY"], "mechwarrior.log")
     if os.path.exists(log):
         os.remove(log)
-    p = subprocess.Popen([program, "--setup", "--then-play"] + args, env=env, stdout=subprocess.DEVNULL,
+    p = subprocess.Popen([program] + args, env=env, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL)
     end = time.monotonic() + timeout
     lines = []
@@ -217,6 +222,60 @@ def game_folder(a, work, base, game):
     p, _ = run(a.program, ["--setup"], dict(env, MECHWARRIOR_SAVE_DIRECTORY=os.path.join(work, "gf-dev")))
     check(p.returncode == 0 and os.path.isfile(os.path.join(work, "gf-dev", "install", "BTECH.EXE")),
           "break: a build that is no release: the player's folder's install/ (%d)" % p.returncode)
+
+    # An earlier copy this setup made in the player's folder's install/ moves once into the game's folder's install/.
+    # The development build stands in for the earlier release that set it up there.
+    def earlier(name, remember=None, marker=True):
+        user = os.path.join(work, name)
+        p, _ = run(a.program, ["--setup"], dict(env, MECHWARRIOR_SAVE_DIRECTORY=user))
+        old = os.path.join(user, "install")
+        if not marker:
+            os.remove(os.path.join(old, "mechwarrior-install.txt"))
+        if remember:
+            ini = os.path.join(user, "MechWarrior.ini")
+            lines = [l for l in open(ini).read().splitlines() if not l.startswith("game_folder=")]
+            open(ini, "w", newline="\n").write("\n".join(lines + ["game_folder=" + remember]) + "\n")
+        return user, old, p.returncode == 0 and os.path.isfile(os.path.join(old, "BTECH.EXE"))
+
+    def ini_folder(user):
+        ini = os.path.join(user, "MechWarrior.ini")
+        for l in (open(ini).read().splitlines() if os.path.exists(ini) else []):
+            if l.startswith("game_folder="):
+                return l[len("game_folder="):].strip()
+        return ""
+
+    unpicked = {k: v for k, v in env.items() if k != "MECHWARRIOR_SETUP_PICK"}
+    user, old, made = earlier("gf-move")
+    remembered = ini_folder(user)
+    check(made and same(remembered, old), "an earlier copy in the player's folder's install/, remembered (%s)" % remembered)
+    place, program = package("Move Place")
+    log = start(program, [], dict(unpicked, MECHWARRIOR_SAVE_DIRECTORY=user))
+    install = os.path.join(place, "install")
+    check(os.path.isfile(os.path.join(install, "BTECH.EXE")) and os.path.isfile(os.path.join(install, "mechwarrior-install.txt"))
+          and not os.path.exists(old), "a release started with a game's folder moves it into L/install, the old one gone")
+    check(any(l.startswith("setup: moved the game files from ") for l in log) and
+          any(l.startswith("setup: game files ") and same(l[len("setup: game files "):].strip(), install) for l in log),
+          "logs the move and plays from L/install")
+    check(same(ini_folder(user), install), "game_folder now names L/install (%s)" % ini_folder(user))
+    check(os.path.isfile(os.path.join(place, "rebuild-game-folder.txt")), "and L is marked as the game's")
+    p, _ = run(program, ["--status"], dict(unpicked, MECHWARRIOR_SAVE_DIRECTORY=user))
+    st = json.loads(p.stdout.strip().splitlines()[-1]) if p.stdout.strip() else {}
+    check(st.get("files", {}).get("state") == "ready" and same(st.get("files", {}).get("where", ""), install),
+          "--status after it: ready in L/install")
+
+    user, old, made = earlier("gf-own", remember=game)
+    place, program = package("Own Place")
+    log = start(program, [], dict(unpicked, MECHWARRIOR_SAVE_DIRECTORY=user))
+    check(made and os.path.isfile(os.path.join(old, "BTECH.EXE")) and not os.path.exists(os.path.join(place, "install")) and
+          same(ini_folder(user), game) and not any("moved the game files" in l for l in log),
+          "break: the player's own copy in use (game_folder elsewhere): the earlier install/ stays, nothing moved")
+
+    user, old, made = earlier("gf-unmarked", marker=False)
+    place, program = package("Unmarked Place")
+    log = start(program, [], dict(unpicked, MECHWARRIOR_SAVE_DIRECTORY=user))
+    check(made and os.path.isfile(os.path.join(old, "BTECH.EXE")) and not os.path.isfile(os.path.join(place, "install", "BTECH.EXE")) and
+          not any("moved the game files" in l for l in log),
+          "break: an install/ this setup didn't make (no mechwarrior-install.txt): not moved")
 
 
 def main():

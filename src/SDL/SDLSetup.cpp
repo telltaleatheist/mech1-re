@@ -10,6 +10,7 @@
 #include "mechwarrior/problem.h"
 
 #include <rekit/family_root.h>
+#include <rekit/files.h>
 #include <rekit/game_folder.h>
 #include <rekit/game_location.h>
 #include <rekit/sdl/game_menu.h>
@@ -378,21 +379,55 @@ void settle_game_folder(const std::string& install) {
       !std::filesystem::equivalent(utf8_path(install), utf8_path(folder) / "install", ec))
     return;
   std::string error;
-  // The folder holds what stays with a game (install/ among it) and the package: a zip's or tarball's names its files
-  // (rebuild-files.sha256); a Mac app's folder (the dmg's) holds the app, named here as the kit's game_location allows.
-  std::vector<std::string> stay = rekit::sdl::UpdateSource().stay;
-  if (install_kind() == rekit::InstallKind::kMacApp)
-    for (std::filesystem::path up = utf8_path(setup::self_path()); up.has_parent_path() && up != up.parent_path(); up = up.parent_path())
-      if (up.extension() == ".app") {
-        stay.push_back(utf8_string(up.filename()));
-        break;
-      }
-  if (!rekit::mark_game_folder(folder, setup::kFolderKey, stay, &error))
+  // The kit judges the folder: what stays with a game, the package's files (rebuild-files.sha256) or, without them,
+  // the running program's own package (the dmg's app), and the kit's own.
+  if (!rekit::mark_game_folder(folder, setup::kFolderKey, rekit::sdl::UpdateSource().stay, &error))
     std::fprintf(stderr, "setup: %s is not marked as the game's folder: %s\n", folder.c_str(), error.c_str());
   const bool all_users = install_kind() == rekit::InstallKind::kWindowsSetupMachine;
   if (rekit::may_record_run(folder, all_users) &&
       !rekit::write_family_root({utf8_string(utf8_path(folder).parent_path()), all_users ? "all" : "user", setup::kFolderKey, ""}, &error))
     std::fprintf(stderr, "setup: couldn't record the family folder: %s\n", error.c_str());
+}
+
+// Every copy so far was set up in the player's folder's install/. On the first start that has a game folder, that copy
+// moves once into the game folder's install/ (the kit's DESIGN.md, Existing installs): only one this setup made (its
+// mechwarrior-install.txt), never a player's own copy, and only while it is the one in use (MechWarrior.ini names it,
+// or nothing does). On the same disk a rename; across disks a copy (its room checked first), then the old one
+// removed; never half moved. game_folder is pointed at the new place and the game's folder marked. A copy that can't
+// move is read where it is. It runs after the player's folder itself was settled (MwSetupSettleUserFolder: an
+// earlier MicroProse or preview folder, game_folder rewritten), so `remembered` names this folder's install/.
+// Returns the folder it is in now ("" when nothing was moved).
+std::string move_old_install(const std::string& user, const std::string& remembered) {
+  namespace fs = std::filesystem;
+  const std::string from = setup::default_install(user), to = game_install(user);
+  std::error_code ec;
+  const fs::path old_dir = utf8_path(from), new_dir = utf8_path(to);
+  if (from.empty() || to.empty() || fs::equivalent(old_dir, new_dir, ec) || !fs::is_regular_file(old_dir / setup::kInstallMarker, ec))
+    return "";
+  if (!remembered.empty() && !fs::equivalent(utf8_path(remembered), old_dir, ec)) return "";  // another copy is in use
+  if (fs::exists(new_dir, ec) && !fs::is_empty(new_dir, ec)) {
+    std::fprintf(stderr, "setup: the game files stay in %s: %s is already there\n", from.c_str(), to.c_str());
+    return "";
+  }
+  fs::remove(new_dir, ec);  // an empty one
+  fs::create_directories(new_dir.parent_path(), ec);
+  ec.clear();
+  fs::rename(old_dir, new_dir, ec);
+  if (ec) {  // another disk
+    const rekit::CopyResult c = rekit::copy_folder(from, to);
+    if (!c.ok) {
+      std::error_code gone;
+      fs::remove_all(new_dir, gone);  // never half moved: it was empty or not there before
+      std::fprintf(stderr, "setup: the game files are read where they are, %s: %s\n", from.c_str(),
+                   c.no_space ? "not enough room to move them" : c.error.c_str());
+      return "";
+    }
+    fs::remove_all(old_dir, ec);
+    if (ec) std::fprintf(stderr, "setup: %s could not be removed after the move (%s)\n", from.c_str(), ec.message().c_str());
+  }
+  std::fprintf(stderr, "setup: moved the game files from %s into %s\n", from.c_str(), to.c_str());
+  settle_game_folder(to);
+  return to;
 }
 
 // What the menu says and does for MW1 (SDLMenu.h), for the game folder in use.
@@ -544,6 +579,11 @@ int MwSetupResolveGame(MwSetupMode mode, char* folder, size_t size) {
   rekit::sdl::unattended() = [] { return unattended(); };
   const bool setupOnly = mode == MW_SETUP_ONLY;  // its errors go to the launcher as JSON; no PLAY on the screen
   const std::string user = setup::user_folder();
+  if (const std::string moved = move_old_install(user, mwSdlGameFolder); !moved.empty() && mwSdlGameFolder[0] &&
+      moved.size() < sizeof(mwSdlGameFolder)) {
+    std::strcpy(mwSdlGameFolder, moved.c_str());
+    MwSdlSaveUserText("game_folder", mwSdlGameFolder);
+  }
   std::string game;
   bool searched = false;
   const std::string found = setup::find_install(mwSdlGameFolder, user, program_dir(), &searched, game_install(user));
