@@ -186,11 +186,20 @@ platform's files are named `MW1-Rebuild-<label>-...`:
   (`MECHWARRIOR_WINDOWS_GUI`), so no console window opens, with its icon
   (`tools/package/mechwarrior.ico`). `--installer` runs Inno Setup's `iscc`
   (on the PATH, scoop's `extras/inno-setup`, or Program Files) on
-  `tools/package/installer.iss`. Setup installs to
-  `Program Files\MechWarrior 1 Rebuild` (or "only for me"), with Start-menu
-  and desktop shortcuts and an uninstaller that leaves the save directory. Its
-  AppId is this project's own and stays the same every version, so a new
-  Setup upgrades in place. It first deletes what earlier previews and test
+  `tools/package/installer.iss`. Setup installs for this user by default
+  into the BattleTech family folder (`%LOCALAPPDATA%\Programs\BattleTech\
+  MechWarrior 1 Rebuild`, or where `battletech-root.txt` records the other
+  games), or for every user into `%ProgramFiles%\BattleTech` when asked, with
+  Start-menu and desktop shortcuts and an uninstaller that leaves the save
+  directory and the game files it set up (`install\`, removed only when the
+  player says so). Its AppId is this project's own and stays the same every
+  version, so a new Setup upgrades in place: a folder the player chose stays,
+  an earlier version's default (`Program Files\MechWarrior 1 Rebuild`) moves
+  into the family folder and its old files go (by its `rebuild-files.sha256`;
+  1.0.0 to 1.0.2 had none, so by the names this version and they shipped),
+  and a silent run with no `/DIR` (an earlier version's in-game update) stays
+  where it is. The [Code] is the one the three games' Setups share, these
+  names changed. It first deletes what earlier previews and test
   versions left there and no version ships now, by exact name; a player who
   installs into a folder holding another program's file of such a name would
   lose that file.
