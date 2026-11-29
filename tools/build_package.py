@@ -12,7 +12,8 @@ folder (--game, or MW1O_GAME) it also runs the first run headless from a
 scratch save directory and must import the story and reach the game's first
 input wait (the debug control's status.json) before it is stopped. --smoke
 runs the same checks on a package already extracted. --setup-appid builds a
-test package whose program and Setup both carry a stand-in AppId, so it can be
+test package whose program and Setup both carry a stand-in AppId (and the Setup
+stand-in names: its title, shortcuts and family record), so it can be
 installed and its Setup's path tried beside a real install; never a release's.
 """
 import argparse
@@ -560,6 +561,17 @@ def check_setup_appid(label, appid):
         raise ValueError(f"{label} is a release's: it has the release's own AppId, never a stand-in")
 
 
+def setup_stand_ins(appid):
+    """The Setup's defines for a stand-in AppId (tools/package/installer.iss): the AppId and, from it, the title its
+    Apps entry, shortcuts and folder take and its family record's file name, so its install leaves the real ones alone;
+    none for the release's own."""
+    if not appid:
+        return []
+    short = appid[:8]
+    return [f"/DAppGuid={appid}", f"/DAppTitle=MechWarrior 1 Rebuild stand-in {short}",
+            f"/DRootRecordName=battletech-root-stand-in-{short}.txt"]
+
+
 def configure_and_build(root, build, sdl, label, appid=None):
     args = ["cmake", "-S", str(root), "-B", str(build),
             "-DMECHWARRIOR_BUILD_SDL=ON", f"-DMECHWARRIOR_SDL_SOURCE_DIR={sdl}", "-DMECHWARRIOR_TRIM_PATHS=ON",
@@ -883,7 +895,7 @@ def windows_installer(root, stage, output, label, sdl, appid=None):
     banner = subprocess.run([iscc, "/?"], capture_output=True, text=True)
     print(f"{next(iter((banner.stdout + banner.stderr).splitlines()), 'Inno Setup')} ({iscc})")
     run(iscc, "/Qp", f"/DAppVersion={program_version(label)}", f"/DDist={stage.resolve()}", f"/DStem={stem}",
-        *([f"/DAppGuid={appid}"] if appid else []), f"/O{output.resolve()}", str(root / "tools/package/installer.iss"))
+        *setup_stand_ins(appid), f"/O{output.resolve()}", str(root / "tools/package/installer.iss"))
     setup = output / f"{stem}.exe"
     if not setup.is_file():
         raise RuntimeError(f"Inno Setup made no {setup.name}")

@@ -407,7 +407,7 @@ class SetupAppIdTests(unittest.TestCase):
     def test_the_setup_has_one_appid_and_the_program_reads_it_from_the_build(self):
         root = Path(build_package.__file__).resolve().parent.parent
         script = (root / "tools/package/installer.iss").read_text(encoding="utf-8")
-        found = re.findall(r'^  #define AppGuid "([0-9A-F-]+)"$', script, re.MULTILINE)
+        found = re.findall(r'^#define ReleaseGuid "([0-9A-F-]+)"$', script, re.MULTILINE)
         self.assertEqual(len(found), 1)
         self.assertEqual(script.count(found[0]), 1)  # nowhere else in the Setup
         source = (root / "src/SDL/SDLSetup.cpp").read_text(encoding="utf-8")
@@ -427,9 +427,13 @@ class SetupAppIdTests(unittest.TestCase):
                     patch.object(build_package.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "Inno Setup", "")), \
                     patch.object(build_package, "run", side_effect=lambda *args: setup.write_bytes(b"setup")) as iscc:
                 build_package.windows_installer(root, root / "stage", root, "1.0.0-test", root, self.stand_in)
-                self.assertIn(f"/DAppGuid={self.stand_in}", iscc.call_args[0])
+                given = iscc.call_args[0]
+                self.assertIn(f"/DAppGuid={self.stand_in}", given)
+                self.assertIn("/DAppTitle=MechWarrior 1 Rebuild stand-in 0F1E2D3C", given)
+                self.assertIn("/DRootRecordName=battletech-root-stand-in-0F1E2D3C.txt", given)
                 build_package.windows_installer(root, root / "stage", root, "1.0.0-test", root)
-                self.assertFalse(any(str(a).startswith("/DAppGuid=") for a in iscc.call_args[0]))
+                self.assertFalse(any(str(a).startswith(("/DAppGuid=", "/DAppTitle=", "/DRootRecordName="))
+                                     for a in iscc.call_args[0]))
 
     def test_a_release_or_a_bad_guid_is_refused_before_the_build(self):
         for label, appid in (("mw1r-v1.2.3", self.stand_in), ("1.0.0-test", "{" + self.stand_in + "}"),

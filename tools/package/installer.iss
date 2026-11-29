@@ -24,10 +24,28 @@
 ; gives a stand-in (build_package.py --setup-appid, /DAppGuid=<GUID>) so it
 ; installs beside a real install and never over it. CMakeLists.txt reads this
 ; line for the program's own default (src/SDL/SDLSetup.cpp, setup_record_names).
+#define ReleaseGuid "56BFB0C4-541E-42DD-909E-874C8EDA0D47"
 #ifndef AppGuid
-  #define AppGuid "56BFB0C4-541E-42DD-909E-874C8EDA0D47"
+  #define AppGuid ReleaseGuid
 #endif
 #define AppIdBraced "{{" + AppGuid
+; With a stand-in AppId, stand-in names too (build_package.py gives them): the
+; title the Apps list, the shortcuts and the game's folder are called by, and
+; the family record's file name, so a test install leaves the real ones alone.
+; No ' in either (they are Pascal strings in [Code] too).
+#ifndef AppTitle
+  #define AppTitle "MechWarrior 1 Rebuild"
+#endif
+#ifndef RootRecordName
+  #define RootRecordName "battletech-root.txt"
+#endif
+; All three the release's, or all three stand-ins: a stand-in AppId with the
+; real names would take over the real shortcuts and family record, and the
+; release's AppId with stand-in names would install over the real install.
+#define StandIns (AppGuid != ReleaseGuid) + (AppTitle != "MechWarrior 1 Rebuild") + (RootRecordName != "battletech-root.txt")
+#if StandIns != 0 && StandIns != 3
+  #error AppGuid, AppTitle and RootRecordName are all the release's or all stand-ins (build_package.py --setup-appid)
+#endif
 #define UninstallName "{" + AppGuid + "}_is1"
 #ifndef Stem
   #define Stem "Mech1-Setup-v" + AppVersion
@@ -37,10 +55,10 @@
 ; This project's own AppId, the same every version: a new installer upgrades
 ; the old install in place.
 AppId={#AppIdBraced}}
-AppName=MechWarrior 1 Rebuild
+AppName={#AppTitle}
 AppVersion={#AppVersion}
-AppVerName=MechWarrior 1 Rebuild {#AppVersion}
-AppPublisher=MechWarrior 1 Rebuild (a fan project)
+AppVerName={#AppTitle} {#AppVersion}
+AppPublisher={#AppTitle} (a fan project)
 AppComments=MechWarrior (1989), reverse engineered and rebuilt. Built on Elthial's SDL port. It needs your own copy of the game.
 ; The folder: [Code] DefaultDir. The folder page every time, an upgrade's
 ; too: it offers the folder already installed to, unless that is an earlier
@@ -50,7 +68,7 @@ AppComments=MechWarrior (1989), reverse engineered and rebuilt. Built on Elthial
 DefaultDirName={code:DefaultDir}
 UsePreviousAppDir=no
 DisableDirPage=no
-DefaultGroupName=MechWarrior 1 Rebuild
+DefaultGroupName={#AppTitle}
 DisableProgramGroupPage=yes
 ; For this user by default (no administrator rights); every user when picked
 ; in the first dialog or with /ALLUSERS. Over an earlier install the scope is
@@ -63,7 +81,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 SetupIconFile=mechwarrior.ico
 UninstallDisplayIcon={app}\mw1r.exe
-UninstallDisplayName=MechWarrior 1 Rebuild
+UninstallDisplayName={#AppTitle}
 ; The Setup's file name without .exe: Mech1-Setup-v<version> (build_package.py's setup_stem).
 OutputBaseFilename={#Stem}
 Compression=lzma2/max
@@ -107,12 +125,12 @@ Type: files; Name: "{app}\licenses\Munt-COPYING.LESSER.txt"
 Type: files; Name: "{app}\licenses\Nuked-LICENSE"
 
 [Icons]
-Name: "{autoprograms}\MechWarrior 1 Rebuild"; Filename: "{app}\mw1r.exe"; WorkingDir: "{app}"; Comment: "MechWarrior (1989), rebuilt; built on Elthial's SDL port"
-Name: "{autoprograms}\MechWarrior 1 Rebuild - Read me"; Filename: "{app}\README.txt"
-Name: "{autodesktop}\MechWarrior 1 Rebuild"; Filename: "{app}\mw1r.exe"; WorkingDir: "{app}"; Comment: "MechWarrior (1989), rebuilt; built on Elthial's SDL port"; Tasks: desktopicon
+Name: "{autoprograms}\{#AppTitle}"; Filename: "{app}\mw1r.exe"; WorkingDir: "{app}"; Comment: "MechWarrior (1989), rebuilt; built on Elthial's SDL port"
+Name: "{autoprograms}\{#AppTitle} - Read me"; Filename: "{app}\README.txt"
+Name: "{autodesktop}\{#AppTitle}"; Filename: "{app}\mw1r.exe"; WorkingDir: "{app}"; Comment: "MechWarrior (1989), rebuilt; built on Elthial's SDL port"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\mw1r.exe"; Description: "{cm:LaunchProgram,MechWarrior 1 Rebuild}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\mw1r.exe"; Description: "{cm:LaunchProgram,{#AppTitle}}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 ; Only what the installer put in {app}; the player's folder in %APPDATA% stays.
@@ -132,7 +150,7 @@ RemoveGameFiles=Also remove the copy of the game it set up, in %1?%n%nYour own c
 // changed.
 const
   GameKey = 'mw1r';
-  GameFolder = 'MechWarrior 1 Rebuild';
+  GameFolder = '{#AppTitle}';
   OldDefault = 'MechWarrior 1 Rebuild';  // what every earlier Setup defaulted to, under {autopf}
   UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#UninstallName}';
 
@@ -289,7 +307,7 @@ end;
 
 function FamilyRecord(): String;
 begin
-  Result := ExpandConstant('{userappdata}\BattleTech\battletech-root.txt');
+  Result := ExpandConstant('{userappdata}\BattleTech\{#RootRecordName}');
 end;
 
 // battletech-root.txt's root and scope (key=value lines, unknown keys ignored).
@@ -325,7 +343,7 @@ var
 begin
   Result := RecordedRoot(Scope);
   if (Result <> '') and not UsableFolderPath(Result) then begin
-    Log(GameFolder + ' Setup: battletech-root.txt names ' + Result + ', not a folder path: the default family folder is used');
+    Log(GameFolder + ' Setup: {#RootRecordName} names ' + Result + ', not a folder path: the default family folder is used');
     Result := '';
   end;
   if (Result <> '') and not (DirExists(Result) or DirExists(ExtractFileDir(RemoveBackslashUnlessRoot(Result)))) then Result := '';

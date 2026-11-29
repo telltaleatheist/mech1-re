@@ -402,13 +402,13 @@ if(MECHWARRIOR_BUILD_SDL)
     # --setup-appid) with its Setup made with the same one, so an installed test copy takes the Setup's path without
     # touching a real install. A release's tag goes only with the release's own.
     file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/tools/package/installer.iss" MECHWARRIOR_ISS_APPID
-         REGEX "^  #define AppGuid \"[0-9A-F-]+\"")  # a CRLF checkout's lines keep their CR
+         REGEX "^#define ReleaseGuid \"[0-9A-F-]+\"")  # a CRLF checkout's lines keep their CR
     list(LENGTH MECHWARRIOR_ISS_APPID MECHWARRIOR_ISS_APPID_LINES)
-    string(REGEX REPLACE "^  #define AppGuid \"([0-9A-F-]+)\".*$" "\\1" MECHWARRIOR_ISS_APPID "${MECHWARRIOR_ISS_APPID}")
+    string(REGEX REPLACE "^#define ReleaseGuid \"([0-9A-F-]+)\".*$" "\\1" MECHWARRIOR_ISS_APPID "${MECHWARRIOR_ISS_APPID}")
     # CMake's regular expressions have no {n}.
     set(MECHWARRIOR_GUID_PATTERN "^[0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]-[0-9A-F][0-9A-F][0-9A-F][0-9A-F]-[0-9A-F][0-9A-F][0-9A-F][0-9A-F]-[0-9A-F][0-9A-F][0-9A-F][0-9A-F]-[0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]$")
     if(NOT MECHWARRIOR_ISS_APPID_LINES EQUAL 1 OR NOT MECHWARRIOR_ISS_APPID MATCHES "${MECHWARRIOR_GUID_PATTERN}")
-        message(FATAL_ERROR "tools/package/installer.iss has no one '#define AppGuid \"<GUID>\"' line")
+        message(FATAL_ERROR "tools/package/installer.iss has no one '#define ReleaseGuid \"<GUID>\"' line")
     endif()
     set(MECHWARRIOR_SETUP_APPID "${MECHWARRIOR_ISS_APPID}" CACHE STRING "The Setup's AppId, a GUID in capitals (a test build's stand-in)")
     if(NOT MECHWARRIOR_SETUP_APPID MATCHES "${MECHWARRIOR_GUID_PATTERN}")
