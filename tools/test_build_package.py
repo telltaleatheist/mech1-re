@@ -424,7 +424,8 @@ class BackgroundAppTests(unittest.TestCase):
                                  {k for k in before if "_CodeSignature" in k and before[k] != now.get(k)})
                 self.assertEqual(now.keys(), before.keys())
 
-            with patch.multiple(build_package, check_usage=DEFAULT, check_served_setup=DEFAULT, check_first_run=DEFAULT) as checks:
+            with patch.multiple(build_package, check_usage=DEFAULT, check_served_setup=DEFAULT, check_first_run=DEFAULT,
+                                check_found_first_run=DEFAULT) as checks:
                 for check in checks.values():
                     check.side_effect = seen
                 build_package.smoke(app / "Contents/MacOS/mw1r", Path(directory))
@@ -457,7 +458,8 @@ class BackgroundAppTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             log = Path(directory) / "started.txt"
             app = self.app(directory, f'#!/bin/sh\necho "$0 $*" >> "{log}"\nexit 0\n'.encode())
-            with patch.multiple(build_package, check_usage=DEFAULT, check_served_setup=DEFAULT, check_first_run=DEFAULT):
+            with patch.multiple(build_package, check_usage=DEFAULT, check_served_setup=DEFAULT, check_first_run=DEFAULT,
+                                check_found_first_run=DEFAULT):
                 build_package.smoke(app / "Contents/MacOS/mw1r", Path(directory))
             self.assertEqual(log.read_text().splitlines(), [f"{app}/Contents/MacOS/mw1r --status"])
 
@@ -466,7 +468,8 @@ class BackgroundAppTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             app = self.app(directory)
             (app / "Contents/Resources/data/rules/x.json").write_text("changed")
-            with patch.multiple(build_package, check_usage=DEFAULT, check_served_setup=DEFAULT, check_first_run=DEFAULT) as checks:
+            with patch.multiple(build_package, check_usage=DEFAULT, check_served_setup=DEFAULT, check_first_run=DEFAULT,
+                                check_found_first_run=DEFAULT) as checks:
                 with self.assertRaisesRegex(RuntimeError, "codesign"):
                     build_package.smoke(app / "Contents/MacOS/mw1r", Path(directory))
                 for check in checks.values():
