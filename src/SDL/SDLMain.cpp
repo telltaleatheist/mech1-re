@@ -180,6 +180,8 @@ int main(int argc,char **argv)
             if (setupOnly || ready==1) return setupOnly?ready:0;
             return Refuse(1,"The setup failed: "+why);
         }
+        /* The original's own saves in that copy, brought into the player's folder once (docs/upgrade-audit.md). */
+        MwSetupImportDosSaves(installedFolder);
         if (!MwSdlInitialize(installedFolder,captures))
         {
             const std::string why="MechWarrior could not start from "+std::string(installedFolder)+": "+Because();

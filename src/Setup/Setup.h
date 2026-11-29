@@ -87,6 +87,22 @@ struct Settled {
 };
 Settled settle_user_folder(const std::string& folder, const std::string& preview);
 
+// The original's own saves brought across (docs/upgrade-audit.md): the DOS game writes a campaign as STEM.GAM (8.3)
+// beside its program, and copies of it hold the saves it was played with; this program reads saves only from the
+// player's folder. Every such save in the game folder in use, `game` (a player's copy read where it is, or the copy
+// the setup made in install/, which took a DOS folder's saves with it), is copied once into the player's folder
+// `user`: written beside as NAME.part, its SHA-256 checked against the source's, then renamed into place. Never over
+// a save already there (a different one by that name is kept, and the original's stays where it is), never removed
+// from `game`. Each save looked at is listed in `user`/imported-saves.txt ("<sha256>  <NAME>"), so it is looked at
+// once: a save the player deletes here doesn't come back, and one the DOS game changes after is looked at again.
+inline constexpr const char* kImportedSaves = "imported-saves.txt";
+struct ImportedSave {
+  enum Kind { kCopied, kSame, kKeptYours, kFailed } kind = kFailed;
+  std::string name;  // as `game` names it
+  std::string why;   // kFailed
+};
+std::vector<ImportedSave> import_dos_saves(const std::string& game, const std::string& user);
+
 // BTECH.EXE's revision by its bytes ("reference", "1990-01-22"; combat_installation.h), "" when not a known one.
 std::string btech_revision(const std::vector<uint8_t>& bytes);
 // What the player is told of it: "1989" or "1990-01-22". Never the revision's own name, which the story's import.json

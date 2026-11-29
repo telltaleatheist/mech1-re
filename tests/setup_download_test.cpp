@@ -218,6 +218,38 @@ void download(const fs::path& work, const char* game, const char* ref) {
 
 }  // namespace
 
+// The original's saves brought across at every start's settle (MwSetupSettleUserFolder), before any setup of that
+// start can replace the copy they are in: from the copy MechWarrior.ini names and from the setup's old copy beside the
+// saves (install/), each left as it was. Stand-in bytes.
+void dos_saves_at_settle(const fs::path& work) {
+  const fs::path user = work / "settle-user", dos = work / "settle-dos";
+  write(dos / "A.GAM", "the player's DOS campaign");
+  write(user / "install" / "B.GAM", "a DOS folder's campaign, copied with it by an earlier setup");
+  write(user / "MechWarrior.ini", "game_folder=" + dos.string() + "\n");
+  const char* before = std::getenv("MECHWARRIOR_SAVE_DIRECTORY");
+  const std::string kept = before ? before : "";
+#if defined(_WIN32)
+  _putenv_s("MECHWARRIOR_SAVE_DIRECTORY", user.string().c_str());
+#else
+  setenv("MECHWARRIOR_SAVE_DIRECTORY", user.string().c_str(), 1);
+#endif
+  MwSetupSettleUserFolder();
+#if defined(_WIN32)
+  _putenv_s("MECHWARRIOR_SAVE_DIRECTORY", kept.c_str());
+#else
+  if (before) setenv("MECHWARRIOR_SAVE_DIRECTORY", kept.c_str(), 1);
+  else unsetenv("MECHWARRIOR_SAVE_DIRECTORY");
+#endif
+  auto text = [](const fs::path& p) {
+    std::ifstream in(p, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+  };
+  check(text(user / "A.GAM") == "the player's DOS campaign", "a save in the copy in use comes across at the settle");
+  check(text(user / "B.GAM") == "a DOS folder's campaign, copied with it by an earlier setup",
+        "a save in the setup's old copy beside the saves comes across too");
+  check(fs::exists(dos / "A.GAM") && fs::exists(user / "install" / "B.GAM"), "both are left where they were");
+}
+
 // Only a player's plain start moves a loose Mac app: no words (a --setup, CHANGE or folder start keeps them), and a
 // player at it.
 void loose_app_moves(void) {
@@ -237,6 +269,7 @@ int main(int argc, char** argv) {
   fs::create_directories(work);
   recipe(work);
   loose_app_moves();
+  dos_saves_at_settle(work);
 #if REKIT_HAVE_LIBARCHIVE
   download(work, std::getenv("MW1O_GAME"), std::getenv("MW1O_BTECH_REFERENCE"));
 #else

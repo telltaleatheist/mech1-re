@@ -35,8 +35,12 @@ int MwSetupServe(int count,char **words);
  * opens then, and on macOS the program runs as a background app. */
 bool MwSetupUnattended(void);
 /* The player's folder settled for this start (setup::settle_user_folder: in use,
- * a test version's MicroProse one moved across, or the previews' copied once). Logged. */
+ * a test version's MicroProse one moved across, or the previews' copied once). Logged. Then the original's saves in
+ * the copy in use and in the setup's old copy beside the saves brought across (MwSetupImportDosSaves). */
 void MwSetupSettleUserFolder(void);
+/* The original's own saves (*.GAM) in the game folder `game` copied once into the player's folder
+ * (setup::import_dos_saves), a log line for each. */
+void MwSetupImportDosSaves(const char *game);
 /* Where this program is, written into the player's folder for the BattleTech launcher (src/Setup/ProgramRecord.h:
  * a released build's start with a player at it). After MwSetupSettleUserFolder; only at a start that plays. */
 void MwSetupRecordProgram(void);

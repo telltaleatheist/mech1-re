@@ -637,6 +637,51 @@ void with_game(const fs::path& work, const char* game_env, const char* ref_env, 
 
 }  // namespace
 
+std::string text_of(const fs::path& p) {
+  std::ifstream in(p, std::ios::binary);
+  return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+}
+
+// The original's own saves brought into the player's folder (setup::import_dos_saves): stand-in bytes, no game's.
+void dos_saves(const fs::path& work) {
+  using K = setup::ImportedSave;
+  const fs::path game = work / "MECHWAR", user = work / "user";
+  fs::create_directories(game / "SUB.GAM");  // a folder by a save's name: not a save
+  fs::create_directories(user);
+  write(game / "A.GAM", "campaign a");
+  write(game / "b.gam", "campaign b, the original's");
+  write(game / "C.GAM", "campaign c");
+  write(game / "LONGNAME9.GAM", "not 8.3");
+  write(game / "DATA.DEF", "not a save");
+  write(user / "B.GAM", "campaign b, the player's own here");
+  write(user / "C.GAM", "campaign c");
+  auto kind = [](const std::vector<K>& r, const std::string& name) {
+    for (const K& k : r)
+      if (k.name == name) return static_cast<int>(k.kind);
+    return -1;
+  };
+  std::vector<K> r = setup::import_dos_saves(game.string(), user.string());
+  check(r.size() == 3, "three saves looked at (A.GAM, b.gam, C.GAM; not a 9-letter name, a folder or DATA.DEF)");
+  check(kind(r, "A.GAM") == K::kCopied && text_of(user / "A.GAM") == "campaign a", "A.GAM copied into the player's folder");
+  check(kind(r, "b.gam") == K::kKeptYours && text_of(user / "B.GAM") == "campaign b, the player's own here",
+        "a different save by that name (in another case) is kept, never written over");
+  check(kind(r, "C.GAM") == K::kSame, "the same save already there: nothing copied");
+  check(text_of(game / "A.GAM") == "campaign a" && text_of(game / "b.gam") == "campaign b, the original's",
+        "the originals are left where they were");
+  check(!fs::exists(user / "A.GAM.part") && !fs::exists(user / "LONGNAME9.GAM") && !fs::exists(user / "DATA.DEF"),
+        "no part file left, nothing else copied");
+  check(setup::import_dos_saves(game.string(), user.string()).empty(), "a second start looks at none of them again");
+  fs::remove(user / "A.GAM");
+  check(setup::import_dos_saves(game.string(), user.string()).empty() && !fs::exists(user / "A.GAM"),
+        "a save the player deleted here doesn't come back");
+  write(game / "A.GAM", "campaign a, played on in DOS");
+  r = setup::import_dos_saves(game.string(), user.string());
+  check(r.size() == 1 && kind(r, "A.GAM") == K::kCopied && text_of(user / "A.GAM") == "campaign a, played on in DOS",
+        "one the DOS game changed after is looked at again");
+  check(setup::import_dos_saves(user.string(), user.string()).empty(), "a game folder that is the player's folder: nothing");
+  check(setup::import_dos_saves((work / "gone").string(), user.string()).empty(), "a game folder that isn't there: nothing");
+}
+
 int main(int argc, char** argv) {
   if (argc != 2) return std::fprintf(stderr, "usage: setup_test <work folder>\n"), 2;
   const fs::path work = argv[1];
@@ -645,6 +690,7 @@ int main(int argc, char** argv) {
   fs::remove_all(work, ec);  // the test's own folder (the build dir's setup_work)
   fs::create_directories(work);
   game_free(work / "free");
+  dos_saves(work / "dos-saves");
   files_game_free(work / "free");
   const char* game = std::getenv("MW1O_GAME");
   const char* ref = std::getenv("MW1O_BTECH_REFERENCE");

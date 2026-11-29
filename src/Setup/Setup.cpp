@@ -6,6 +6,7 @@
 
 #include <rekit/archive.h>
 #include <rekit/files.h>
+#include <rekit/hash.h>
 #include <rekit/installshield.h>
 
 #include <algorithm>
@@ -197,6 +198,90 @@ bool has_content(const std::string& dir) {
 std::string unmoved_folder(const std::string& folder) {
   const std::string old = folder.empty() ? "" : rekit::old_org_folder(folder);
   return !old.empty() && !has_content(folder) && has_content(old) ? with_slash(old) : "";
+}
+
+namespace {
+
+// STEM.GAM as the game names a save (Support/GameFiles.cpp, save_stem): 1 to 8 characters, one dot, no DOS-reserved
+// character, .GAM in any case.
+bool dos_save_name(const std::string& name) {
+  const std::size_t dot = name.rfind('.');
+  if (dot == std::string::npos || dot == 0 || dot > 8 || name.find('.') != dot || name.size() - dot != 4) return false;
+  if (name.find_first_of(" /\\:*?\"<>|") != std::string::npos) return false;
+  std::string ext = name.substr(dot);
+  for (char& c : ext) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+  return ext == ".GAM";
+}
+
+std::string upper(std::string s) {
+  for (char& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+  return s;
+}
+
+}  // namespace
+
+std::vector<ImportedSave> import_dos_saves(const std::string& game, const std::string& user) {
+  std::vector<ImportedSave> out;
+  std::error_code ec;
+  const fs::path from(game), to(user);
+  if (game.empty() || user.empty() || !fs::is_directory(from, ec) || !fs::is_directory(to, ec)) return out;
+  if (fs::equivalent(from, to, ec)) return out;  // a run whose saves are its game folder: nothing to bring
+  const fs::path record = to / kImportedSaves;
+  std::vector<std::string> seen;  // "<sha256>  <NAME>", NAME upper case
+  {
+    std::ifstream in(record, std::ios::binary);
+    for (std::string line; std::getline(in, line);) {
+      if (!line.empty() && line.back() == '\r') line.pop_back();
+      if (!line.empty()) seen.push_back(line);
+    }
+  }
+  // What the player's folder holds now, by name ignoring case.
+  std::vector<std::pair<std::string, fs::path>> here;
+  for (fs::directory_iterator it(to, ec), end; !ec && it != end; it.increment(ec))
+    if (it->is_regular_file(ec)) here.emplace_back(upper(it->path().filename().string()), it->path());
+  std::vector<fs::path> saves;
+  for (fs::directory_iterator it(from, ec), end; !ec && it != end; it.increment(ec)) {
+    const std::string name = it->path().filename().string();
+    if (dos_save_name(name) && it->is_regular_file(ec) && it->file_size(ec) <= (1u << 20)) saves.push_back(it->path());
+  }
+  std::sort(saves.begin(), saves.end());
+  std::string add;
+  for (const fs::path& src : saves) {
+    ImportedSave r;
+    r.name = src.filename().string();
+    const std::string sum = rekit::sha256_file_hex(src.string());
+    if (sum.empty()) {
+      r.why = "it can't be read";
+      out.push_back(r);
+      continue;
+    }
+    const std::string line = sum + "  " + upper(r.name);
+    if (std::find(seen.begin(), seen.end(), line) != seen.end()) continue;  // looked at before
+    const auto same = std::find_if(here.begin(), here.end(), [&](const auto& h) { return h.first == upper(r.name); });
+    if (same != here.end()) {
+      r.kind = rekit::sha256_file_hex(same->second.string()) == sum ? ImportedSave::kSame : ImportedSave::kKeptYours;
+    } else {
+      const fs::path part = to / (r.name + ".part"), dest = to / r.name;
+      fs::remove(part, ec);
+      if (!fs::copy_file(src, part, fs::copy_options::none, ec)) {
+        r.why = ec.message();
+      } else if (rekit::sha256_file_hex(part.string()) != sum) {
+        r.why = "the copy did not match";
+      } else {
+        fs::rename(part, dest, ec);
+        if (ec) r.why = ec.message();
+        else r.kind = ImportedSave::kCopied;
+      }
+      if (r.kind == ImportedSave::kFailed) fs::remove(part, ec);
+    }
+    if (r.kind != ImportedSave::kFailed) add += line + "\n";  // a failed one is tried again at the next start
+    out.push_back(r);
+  }
+  if (!add.empty()) {
+    std::ofstream o(record, std::ios::binary | std::ios::app);
+    o << add;
+  }
+  return out;
 }
 
 Settled settle_user_folder(const std::string& folder, const std::string& preview) {

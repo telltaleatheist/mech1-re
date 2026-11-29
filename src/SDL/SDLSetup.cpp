@@ -511,6 +511,19 @@ int MwSetupPrintStatus(void) {
 }
 
 void MwSetupSettleUserFolder(void) {
+  // The original's saves in the copy in use and in the setup's old copy beside the saves, brought across before any
+  // setup of this start can replace either (docs/upgrade-audit.md, gap 1).
+  struct Import {
+    ~Import() {
+      const std::string user = setup::user_folder();
+      if (user.empty()) return;
+      const std::string remembered = setup::remembered_folder(user), old = setup::default_install(user);
+      if (!remembered.empty()) MwSetupImportDosSaves(remembered.c_str());
+      std::error_code ec;
+      if (!old.empty() && (remembered.empty() || !std::filesystem::equivalent(remembered, old, ec)))
+        MwSetupImportDosSaves(old.c_str());
+    }
+  } import;
   if (std::getenv("MECHWARRIOR_SAVE_DIRECTORY")) return;  // a folder named by the run: nothing to settle
   const setup::Settled s =
       setup::settle_user_folder(setup::pref_folder(setup::kOrganisation, setup::kApplication),
@@ -523,6 +536,23 @@ void MwSetupSettleUserFolder(void) {
   else if (s.kind == setup::Settled::kCarried)
     std::fprintf(stderr, "setup: copied %d files once from %s (left as it was)\n", s.files, s.from.c_str());
   if (!s.error.empty() && s.kind != setup::Settled::kMoveFailed) std::fprintf(stderr, "setup: %s\n", s.error.c_str());
+}
+
+void MwSetupImportDosSaves(const char* game) {
+  const std::string user = setup::user_folder();
+  for (const setup::ImportedSave& s : setup::import_dos_saves(game ? game : "", user)) {
+    if (s.kind == setup::ImportedSave::kCopied)
+      std::fprintf(stderr, "setup: the original's save %s copied from %s into %s (left there as it was)\n", s.name.c_str(),
+                   game, user.c_str());
+    else if (s.kind == setup::ImportedSave::kSame)
+      std::fprintf(stderr, "setup: the original's save %s is already in %s\n", s.name.c_str(), user.c_str());
+    else if (s.kind == setup::ImportedSave::kKeptYours)
+      std::fprintf(stderr, "setup: a different save named %s is already in %s and is kept; the original's stays in %s\n",
+                   s.name.c_str(), user.c_str(), game);
+    else
+      std::fprintf(stderr, "setup: the original's save %s could not be copied from %s (%s); tried again at the next start\n",
+                   s.name.c_str(), game, s.why.c_str());
+  }
 }
 
 void MwSetupRecordProgram(void) {
