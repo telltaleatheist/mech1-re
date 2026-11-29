@@ -20,6 +20,15 @@
 #ifndef Dist
   #error Give /DDist=<the package folder> (build_package.py does).
 #endif
+; The AppId. This one is the release's, the same every version; a test build
+; gives a stand-in (build_package.py --setup-appid, /DAppGuid=<GUID>) so it
+; installs beside a real install and never over it. CMakeLists.txt reads this
+; line for the program's own default (src/SDL/SDLSetup.cpp, setup_record_names).
+#ifndef AppGuid
+  #define AppGuid "56BFB0C4-541E-42DD-909E-874C8EDA0D47"
+#endif
+#define AppIdBraced "{{" + AppGuid
+#define UninstallName "{" + AppGuid + "}_is1"
 #ifndef Stem
   #define Stem "Mech1-Setup-v" + AppVersion
 #endif
@@ -27,7 +36,7 @@
 [Setup]
 ; This project's own AppId, the same every version: a new installer upgrades
 ; the old install in place.
-AppId={{56BFB0C4-541E-42DD-909E-874C8EDA0D47}
+AppId={#AppIdBraced}}
 AppName=MechWarrior 1 Rebuild
 AppVersion={#AppVersion}
 AppVerName=MechWarrior 1 Rebuild {#AppVersion}
@@ -125,7 +134,7 @@ const
   GameKey = 'mw1r';
   GameFolder = 'MechWarrior 1 Rebuild';
   OldDefault = 'MechWarrior 1 Rebuild';  // what every earlier Setup defaulted to, under {autopf}
-  UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{56BFB0C4-541E-42DD-909E-874C8EDA0D47}_is1';
+  UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#UninstallName}';
 
 var
   PreviousLooked: Boolean;
@@ -461,7 +470,7 @@ end;
 function InitializeSetup(): Boolean;
 begin
   Result := True;
-  if RefuseOtherScope(GameFolder, '{56BFB0C4-541E-42DD-909E-874C8EDA0D47}_is1') then begin
+  if RefuseOtherScope(GameFolder, '{#UninstallName}') then begin
     Result := False;
     exit;
   end;

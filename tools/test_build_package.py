@@ -400,6 +400,48 @@ class VersionTests(unittest.TestCase):
                 self.assertTrue(Path(str(setup) + ".sha256").is_file())
 
 
+class SetupAppIdTests(unittest.TestCase):
+    """A test build's stand-in AppId: in the program's build and the Setup's, never in a release's."""
+    stand_in = "0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9"
+
+    def test_the_setup_has_one_appid_and_the_program_reads_it_from_the_build(self):
+        root = Path(build_package.__file__).resolve().parent.parent
+        script = (root / "tools/package/installer.iss").read_text(encoding="utf-8")
+        found = re.findall(r'^  #define AppGuid "([0-9A-F-]+)"$', script, re.MULTILINE)
+        self.assertEqual(len(found), 1)
+        self.assertEqual(script.count(found[0]), 1)  # nowhere else in the Setup
+        source = (root / "src/SDL/SDLSetup.cpp").read_text(encoding="utf-8")
+        self.assertNotIn(found[0], source)
+        self.assertIn('{" MECHWARRIOR_SETUP_APPID "}_is1', source)
+
+    def test_a_stand_in_goes_to_cmake_and_iscc_and_none_resets_the_cache(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.object(build_package, "run") as ran:
+                build_package.configure_and_build(root, root / "build", root / "sdl", "1.0.0-test", self.stand_in)
+                build_package.configure_and_build(root, root / "build", root / "sdl", "1.0.0-test")
+            self.assertIn(f"-DMECHWARRIOR_SETUP_APPID={self.stand_in}", ran.call_args_list[0][0])
+            self.assertIn("-UMECHWARRIOR_SETUP_APPID", ran.call_args_list[2][0])
+            setup = root / (build_package.setup_stem("1.0.0-test") + ".exe")
+            with patch.object(build_package, "find_iscc", return_value="iscc"), \
+                    patch.object(build_package.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "Inno Setup", "")), \
+                    patch.object(build_package, "run", side_effect=lambda *args: setup.write_bytes(b"setup")) as iscc:
+                build_package.windows_installer(root, root / "stage", root, "1.0.0-test", root, self.stand_in)
+                self.assertIn(f"/DAppGuid={self.stand_in}", iscc.call_args[0])
+                build_package.windows_installer(root, root / "stage", root, "1.0.0-test", root)
+                self.assertFalse(any(str(a).startswith("/DAppGuid=") for a in iscc.call_args[0]))
+
+    def test_a_release_or_a_bad_guid_is_refused_before_the_build(self):
+        for label, appid in (("mw1r-v1.2.3", self.stand_in), ("1.0.0-test", "{" + self.stand_in + "}"),
+                             ("1.0.0-test", self.stand_in.lower())):
+            with patch.object(build_package, "configure_and_build") as built, self.assertRaises(ValueError):
+                build_package.package(Path("/nonexistent"), Path("/nonexistent/build"), Path("/nonexistent/sdl"),
+                                      Path("/nonexistent/dist"), label, appid=appid)
+            built.assert_not_called()
+        build_package.check_setup_appid("1.0.0-test", self.stand_in)
+        build_package.check_setup_appid("mw1r-v1.2.3", None)
+
+
 class BackgroundAppTests(unittest.TestCase):
     """A check's runs of a Mac app are its background copy's."""
 

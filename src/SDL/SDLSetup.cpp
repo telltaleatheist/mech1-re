@@ -48,6 +48,9 @@
 #ifndef MECHWARRIOR_VERSION
 #define MECHWARRIOR_VERSION "dev"
 #endif
+#ifndef MECHWARRIOR_SETUP_APPID
+#error MECHWARRIOR_SETUP_APPID comes from CMakeLists.txt: the AppId of the Setup, read from tools/package/installer.iss
+#endif
 
 namespace setup = mw1o::setup;
 
@@ -270,11 +273,11 @@ void open_served_log(const std::string& user) {
 }
 
 #if defined(_WIN32)
-// Inno Setup's record of an install (tools/package/installer.iss: its AppId) in `root` (this user's registry or the
-// machine's), naming `folder`.
+// Inno Setup's record of an install (tools/package/installer.iss: its AppId, the release's or a test build's stand-in,
+// CMakeLists.txt) in `root` (this user's registry or the machine's), naming `folder`.
 bool setup_record_names(HKEY root, const std::filesystem::path& folder) {
   HKEY key;
-  if (RegOpenKeyExW(root, L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{56BFB0C4-541E-42DD-909E-874C8EDA0D47}_is1", 0,
+  if (RegOpenKeyExW(root, L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{" MECHWARRIOR_SETUP_APPID "}_is1", 0,
                     KEY_READ | KEY_WOW64_64KEY, &key) != ERROR_SUCCESS)
     return false;
   wchar_t value[4096] = {};

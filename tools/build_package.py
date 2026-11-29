@@ -1,6 +1,6 @@
 """Build and smoke-test a redistributable runtime, without original game data.
 
-    build_package.py --sdl SDL_SOURCE --label LABEL [--game GAME_DIR]
+    build_package.py --sdl SDL_SOURCE --label LABEL [--game GAME_DIR] [--setup-appid GUID]
     build_package.py --smoke EXTRACTED_PACKAGE_DIR [--game GAME_DIR] [--arch x86_64]
 
 The package holds the program, its libraries, our data/ (rules and screen
@@ -11,7 +11,9 @@ launcher's asks about the setup (package/served_setup.py). With a game
 folder (--game, or MW1O_GAME) it also runs the first run headless from a
 scratch save directory and must import the story and reach the game's first
 input wait (the debug control's status.json) before it is stopped. --smoke
-runs the same checks on a package already extracted.
+runs the same checks on a package already extracted. --setup-appid builds a
+test package whose program and Setup both carry a stand-in AppId, so it can be
+installed and its Setup's path tried beside a real install; never a release's.
 """
 import argparse
 import contextlib
@@ -548,10 +550,22 @@ def check_release_tree(root, label):
                            + (" ..." if len(changed) > 5 else ""))
 
 
-def configure_and_build(root, build, sdl, label):
+def check_setup_appid(label, appid):
+    """A stand-in AppId (a GUID in capitals, no braces) only for a build that is no release's."""
+    if appid is None:
+        return
+    if not re.fullmatch(r"[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}", appid, re.ASCII):
+        raise ValueError(f"--setup-appid is a GUID in capitals, without braces: {appid}")
+    if release_tag(label):
+        raise ValueError(f"{label} is a release's: it has the release's own AppId, never a stand-in")
+
+
+def configure_and_build(root, build, sdl, label, appid=None):
     args = ["cmake", "-S", str(root), "-B", str(build),
             "-DMECHWARRIOR_BUILD_SDL=ON", f"-DMECHWARRIOR_SDL_SOURCE_DIR={sdl}", "-DMECHWARRIOR_TRIM_PATHS=ON",
             f"-DMECHWARRIOR_VERSION={program_version(label)}", f"-DMECHWARRIOR_RELEASE_TAG={release_tag(label)}"]
+    # Always given, so a build folder a stand-in build left in the cache goes back to the release's AppId.
+    args += [f"-DMECHWARRIOR_SETUP_APPID={appid}"] if appid else ["-UMECHWARRIOR_SETUP_APPID"]
     if os.name == "nt":
         args += ["-A", "x64", "-DMECHWARRIOR_WINDOWS_GUI=ON"]
     elif sys.platform == "darwin":
@@ -768,9 +782,10 @@ def check_paths(root, folder, *extra):
         *[str(Path(p).resolve()) for p in extra])
 
 
-def package(root, build, sdl, output, label, game=None, installer=False, tools=None):
+def package(root, build, sdl, output, label, game=None, installer=False, tools=None, appid=None):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", label):
         raise ValueError("Invalid package label")
+    check_setup_appid(label, appid)
     check_release_tree(root, label)
     if platform_name() == "mac":
         return package_mac(root, build, sdl, output, label, game)
@@ -780,7 +795,7 @@ def package(root, build, sdl, output, label, game=None, installer=False, tools=N
     if stage.exists():
         shutil.rmtree(stage)
     stage.mkdir(parents=True)
-    binary = configure_and_build(root, build, sdl, label)
+    binary = configure_and_build(root, build, sdl, label, appid)
     check_stamp(binary, label)
     program = PROGRAM + (".exe" if windows else "")
     shutil.copy2(binary, stage / program)
@@ -836,7 +851,7 @@ def package(root, build, sdl, output, label, game=None, installer=False, tools=N
     print(f"Packaged and startup-checked {archive}")
     if installer:
         if windows:
-            windows_installer(root, stage, output, label, sdl)
+            windows_installer(root, stage, output, label, sdl, appid)
         else:
             appimage(root, stage, output, label, tools, game, sdl)
     return archive
@@ -861,14 +876,14 @@ def find_iscc():
     raise RuntimeError("Inno Setup's ISCC.exe not found (scoop install inno-setup, or jrsoftware.org)")
 
 
-def windows_installer(root, stage, output, label, sdl):
+def windows_installer(root, stage, output, label, sdl, appid=None):
     """Mech1-Setup-v<X.Y.Z>.exe (setup_stem) from the staged folder (tools/package/installer.iss)."""
     stem = setup_stem(label)
     iscc = find_iscc()
     banner = subprocess.run([iscc, "/?"], capture_output=True, text=True)
     print(f"{next(iter((banner.stdout + banner.stderr).splitlines()), 'Inno Setup')} ({iscc})")
     run(iscc, "/Qp", f"/DAppVersion={program_version(label)}", f"/DDist={stage.resolve()}", f"/DStem={stem}",
-        f"/O{output.resolve()}", str(root / "tools/package/installer.iss"))
+        *([f"/DAppGuid={appid}"] if appid else []), f"/O{output.resolve()}", str(root / "tools/package/installer.iss"))
     setup = output / f"{stem}.exe"
     if not setup.is_file():
         raise RuntimeError(f"Inno Setup made no {setup.name}")
@@ -1099,6 +1114,7 @@ if __name__ == "__main__":
     parser.add_argument("--appimage-tools", type=Path, help="Linux: the folder with linuxdeploy and appimagetool")
     parser.add_argument("--game", type=Path, default=os.environ.get("MW1O_GAME"),
                         help="an original game folder for the first-run check (default MW1O_GAME; never packaged)")
+    parser.add_argument("--setup-appid", help="a test build's stand-in AppId (GUID, capitals, no braces), the program's and the Setup's")
     options = parser.parse_args()
     if options.smoke:
         names = [PROGRAM + ".exe", PROGRAM, "Contents/MacOS/" + PROGRAM]
@@ -1111,4 +1127,4 @@ if __name__ == "__main__":
             parser.error("--sdl and --label are required to package")
         root = Path(__file__).resolve().parents[1]
         package(root, root / "build-package", options.sdl.resolve(), root / "dist", options.label, options.game,
-                options.installer, options.appimage_tools)
+                options.installer, options.appimage_tools, options.setup_appid)

@@ -397,6 +397,27 @@ if(MECHWARRIOR_BUILD_SDL)
     if(NOT MECHWARRIOR_RELEASE_TAG STREQUAL "" AND NOT MECHWARRIOR_RELEASE_TAG MATCHES "^mw1r-v[0-9]+\\.[0-9]+\\.[0-9]+$")
         message(FATAL_ERROR "MECHWARRIOR_RELEASE_TAG is a release's tag, mw1r-vX.Y.Z, or empty: ${MECHWARRIOR_RELEASE_TAG}")
     endif()
+    # The Setup's AppId the program looks for in the registry (src/SDL/SDLSetup.cpp, setup_record_names): the
+    # release's, read from tools/package/installer.iss, or a stand-in a test build gives (build_package.py
+    # --setup-appid) with its Setup made with the same one, so an installed test copy takes the Setup's path without
+    # touching a real install. A release's tag goes only with the release's own.
+    file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/tools/package/installer.iss" MECHWARRIOR_ISS_APPID
+         REGEX "^  #define AppGuid \"[0-9A-F-]+\"")  # a CRLF checkout's lines keep their CR
+    list(LENGTH MECHWARRIOR_ISS_APPID MECHWARRIOR_ISS_APPID_LINES)
+    string(REGEX REPLACE "^  #define AppGuid \"([0-9A-F-]+)\".*$" "\\1" MECHWARRIOR_ISS_APPID "${MECHWARRIOR_ISS_APPID}")
+    # CMake's regular expressions have no {n}.
+    set(MECHWARRIOR_GUID_PATTERN "^[0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]-[0-9A-F][0-9A-F][0-9A-F][0-9A-F]-[0-9A-F][0-9A-F][0-9A-F][0-9A-F]-[0-9A-F][0-9A-F][0-9A-F][0-9A-F]-[0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]$")
+    if(NOT MECHWARRIOR_ISS_APPID_LINES EQUAL 1 OR NOT MECHWARRIOR_ISS_APPID MATCHES "${MECHWARRIOR_GUID_PATTERN}")
+        message(FATAL_ERROR "tools/package/installer.iss has no one '#define AppGuid \"<GUID>\"' line")
+    endif()
+    set(MECHWARRIOR_SETUP_APPID "${MECHWARRIOR_ISS_APPID}" CACHE STRING "The Setup's AppId, a GUID in capitals (a test build's stand-in)")
+    if(NOT MECHWARRIOR_SETUP_APPID MATCHES "${MECHWARRIOR_GUID_PATTERN}")
+        message(FATAL_ERROR "MECHWARRIOR_SETUP_APPID is a GUID in capitals, without braces: ${MECHWARRIOR_SETUP_APPID}")
+    endif()
+    if(NOT MECHWARRIOR_RELEASE_TAG STREQUAL "" AND NOT MECHWARRIOR_SETUP_APPID STREQUAL MECHWARRIOR_ISS_APPID)
+        message(FATAL_ERROR "A release (${MECHWARRIOR_RELEASE_TAG}) has the release's AppId, not the stand-in ${MECHWARRIOR_SETUP_APPID}")
+    endif()
+    set_source_files_properties(src/SDL/SDLSetup.cpp PROPERTIES COMPILE_DEFINITIONS "MECHWARRIOR_SETUP_APPID=\"${MECHWARRIOR_SETUP_APPID}\"")
     add_library(mechwarrior_setup STATIC src/Setup/Setup.cpp src/Setup/FileCheck.cpp src/Setup/GameFilesTable.cpp src/Setup/ProgramRecord.cpp)
     target_include_directories(mechwarrior_setup PUBLIC src)
     target_link_libraries(mechwarrior_setup PUBLIC rekit mechwarrior_original)
