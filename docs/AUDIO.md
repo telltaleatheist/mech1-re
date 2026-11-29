@@ -49,6 +49,15 @@ cut at build time (`tools/soundfont/subset.py`).
 speaker version, with a listening sheet. It runs headless, and nothing is
 played aloud.
 
+`tools/trace/render_music.py` renders the original soundtrack for listening
+outside the game: each song as the rebuild plays it by default, one 16-bit
+stereo 44.1 kHz WAV each (`mech.wav` for MECH.MUS, and so on), from its start
+to its own end with a short fade, and `songs.tsv` (file, the game's file,
+where it plays, seconds). The game starts each song once and none loops. It
+reads your own game folder, and the files go where `--out` says, never into
+the repository. The rate comes from SDL's resampler as the program writes its
+PCM dump (`MECHWARRIOR_AUDIO_PCM_RATE`). The `render_music` test checks it.
+
 ## Listening and playtesting
 
 Set `music=soundfont` or `music=speaker` in your INI, keep

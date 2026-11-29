@@ -501,6 +501,12 @@ if(MECHWARRIOR_BUILD_SDL)
         if(Python3_FOUND)
             add_test(NAME notice COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/notice_test.py"
                 --probe $<TARGET_FILE:notice_probe> --work "${CMAKE_CURRENT_BINARY_DIR}/notice_work")
+            # The original soundtrack's render (tools/trace/render_music.py): every song, 44.1 kHz, not silent, as long
+            # as the song. Needs the player's files (MW1O_GAME); skipped without them. About six minutes.
+            add_test(NAME render_music COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/render_music_test.py"
+                --port $<TARGET_FILE:mechwarrior> --work "${CMAKE_CURRENT_BINARY_DIR}/render_music_work")
+            set_tests_properties(render_music PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800
+                ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy;SDL_MAC_BACKGROUND_APP=1")
         endif()
     endif()
     if(WIN32)

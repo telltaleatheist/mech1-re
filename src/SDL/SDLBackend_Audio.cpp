@@ -37,6 +37,23 @@ static_assert(HOST_PIT_CLOCK_HZ==mw1o::audio::PIT_CLOCK_HZ && HOST_AUDIO_SAMPLE_
  * 48 kHz (one channel for the tone voice, two with the music), for comparing
  * synthesis offline (tools/trace/audio.py --pcm). */
 static FILE *pcmDump;
+/* MECHWARRIOR_AUDIO_PCM_RATE=44100 (with the dump): the dump at that rate
+ * instead, converted by SDL's resampler as it's written (tools/trace/render_music.py,
+ * the soundtrack's CD rate). The song marks stay in PIT cycles. */
+static SDL_AudioStream *pcmConverter;
+static void WritePcm(const float *samples,uint32_t count)
+{
+    if (fwrite(samples,sizeof(float),count,pcmDump)!=count) MwSdlFail("Write the PCM dump");
+}
+/* What the converter has ready, written; all of it once flushed. */
+static void DrainPcmConverter(void)
+{
+    float converted[1024];
+    int bytes;
+    while ((bytes=SDL_GetAudioStreamData(pcmConverter,converted,(int)sizeof(converted)))>0)
+        WritePcm(converted,(uint32_t)bytes/sizeof(float));
+    if (bytes<0) MwSdlFail("Convert the PCM dump");
+}
 void (*mwSdlAudioObserver)(const float *samples,uint32_t count);
 
 /* Each event sounds at the PIT time it happens: render up to now first. */
@@ -148,6 +165,15 @@ bool MwSdlInitializeAudio(void)
     {
         const char *pcmPath=getenv("MECHWARRIOR_AUDIO_PCM");
         if (pcmPath && !pcmDump && !(pcmDump=fopen(pcmPath,"wb"))) return SDL_SetError("Cannot open the PCM dump %s",pcmPath);
+        const char *pcmRateText=getenv("MECHWARRIOR_AUDIO_PCM_RATE");
+        if (pcmPath && pcmRateText && *pcmRateText && !pcmConverter)
+        {
+            char *end=NULL;
+            const unsigned long rate=strtoul(pcmRateText,&end,10);
+            if (*end || rate<8000 || rate>192000) return SDL_SetError("MECHWARRIOR_AUDIO_PCM_RATE=%s is not a rate from 8000 to 192000",pcmRateText);
+            const SDL_AudioSpec from={SDL_AUDIO_F32,(int)outputChannels,HOST_AUDIO_SAMPLE_RATE},to={SDL_AUDIO_F32,(int)outputChannels,(int)rate};
+            if (rate!=HOST_AUDIO_SAMPLE_RATE && !(pcmConverter=SDL_CreateAudioStream(&from,&to))) return false;
+        }
         if (pcmPath && !songMarks)
         {
             if (!(songMarks=fopen((std::string(pcmPath)+".songs").c_str(),"w"))) return SDL_SetError("Cannot open the song marks beside %s",pcmPath);
@@ -169,8 +195,12 @@ failed:
 static void QueueAudioBlock(const float *samples,uint32_t frames)
 {
     if (mwSdlAudioObserver) mwSdlAudioObserver(samples,frames*outputChannels);
-    if (pcmDump && fwrite(samples,sizeof(float),frames*outputChannels,pcmDump)!=frames*outputChannels)
-        MwSdlFail("Write the PCM dump");
+    if (pcmDump && pcmConverter)
+    {
+        if (!SDL_PutAudioStreamData(pcmConverter,samples,(int)(frames*outputChannels*sizeof(float)))) MwSdlFail("Convert the PCM dump");
+        DrainPcmConverter();
+    }
+    else if (pcmDump) WritePcm(samples,frames*outputChannels);
     if (MwSdlVirtualClock()) {generatedFrames+=frames;return;} /* Test clock outruns the device. */
     SDL_LockMutex(audioQueueMutex);
     for (uint32_t index=0;index<frames;++index,++generatedFrames)
@@ -233,6 +263,12 @@ void MwSdlShutdownAudio(void)
     audioStream=NULL;
     SDL_DestroyMutex(audioQueueMutex);audioQueueMutex=NULL;
     mwMusicOut=MwMusicOutCalls{};
+    if (pcmConverter)
+    {
+        if (pcmDump && SDL_FlushAudioStream(pcmConverter)) DrainPcmConverter();
+        SDL_DestroyAudioStream(pcmConverter);
+        pcmConverter=NULL;
+    }
     if (pcmDump) fclose(pcmDump);
     pcmDump=NULL;
     if (songMarks) fclose(songMarks);
