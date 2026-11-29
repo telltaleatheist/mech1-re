@@ -249,7 +249,7 @@ std::vector<ImportedSave> import_dos_saves(const std::string& game, const std::s
   for (const fs::path& src : saves) {
     ImportedSave r;
     r.name = src.filename().string();
-    const std::string sum = rekit::sha256_file_hex(src.string());
+    const std::string sum = rekit::sha256_path_hex(src);
     if (sum.empty()) {
       r.why = "it can't be read";
       out.push_back(r);
@@ -259,13 +259,13 @@ std::vector<ImportedSave> import_dos_saves(const std::string& game, const std::s
     if (std::find(seen.begin(), seen.end(), line) != seen.end()) continue;  // looked at before
     const auto same = std::find_if(here.begin(), here.end(), [&](const auto& h) { return h.first == upper(r.name); });
     if (same != here.end()) {
-      r.kind = rekit::sha256_file_hex(same->second.string()) == sum ? ImportedSave::kSame : ImportedSave::kKeptYours;
+      r.kind = rekit::sha256_path_hex(same->second) == sum ? ImportedSave::kSame : ImportedSave::kKeptYours;
     } else {
       const fs::path part = to / (r.name + ".part"), dest = to / r.name;
       fs::remove(part, ec);
       if (!fs::copy_file(src, part, fs::copy_options::none, ec)) {
         r.why = ec.message();
-      } else if (rekit::sha256_file_hex(part.string()) != sum) {
+      } else if (rekit::sha256_path_hex(part) != sum) {
         r.why = "the copy did not match";
       } else {
         fs::rename(part, dest, ec);

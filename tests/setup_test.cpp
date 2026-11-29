@@ -643,6 +643,20 @@ std::string text_of(const fs::path& p) {
 }
 
 // The original's own saves brought into the player's folder (setup::import_dos_saves): stand-in bytes, no game's.
+// The player's folder under an account name outside ASCII (Zoë, 日本): the carry checks each copy by
+// its path itself (rekit::sha256_path_hex), so it works wherever the folder is.
+void dos_saves_unicode(const fs::path& work) {
+  using K = setup::ImportedSave;
+  const fs::path base = work / fs::path(u8"Zo\u00eb \u65e5\u672c"), game = base / "MECHWAR", user = base / "user";
+  const auto utf8 = [](const fs::path& p) { const auto u = p.u8string(); return std::string(u.begin(), u.end()); };
+  fs::create_directories(user);
+  write(game / "A.GAM", "campaign a");
+  const std::vector<K> r = setup::import_dos_saves(utf8(game), utf8(user));
+  check(r.size() == 1 && r[0].kind == K::kCopied && text_of(user / "A.GAM") == "campaign a",
+        "a save copied into a player's folder named with \u00e9 and \u65e5\u672c, its copy checked");
+  check(setup::import_dos_saves(utf8(game), utf8(user)).empty(), "and recorded there: not looked at again");
+}
+
 void dos_saves(const fs::path& work) {
   using K = setup::ImportedSave;
   const fs::path game = work / "MECHWAR", user = work / "user";
@@ -691,6 +705,7 @@ int main(int argc, char** argv) {
   fs::create_directories(work);
   game_free(work / "free");
   dos_saves(work / "dos-saves");
+  dos_saves_unicode(work / "dos-saves-unicode");
   files_game_free(work / "free");
   const char* game = std::getenv("MW1O_GAME");
   const char* ref = std::getenv("MW1O_BTECH_REFERENCE");
