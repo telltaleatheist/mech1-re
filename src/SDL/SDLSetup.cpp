@@ -315,18 +315,19 @@ rekit::InstallKind install_kind() {
 #endif
 }
 
-// The release's file an install of this kind updates from (tools/build_package.py names them).
+// The release's file an install of this kind updates from (tools/build_package.py names them; the kit's DESIGN.md,
+// Release file names): Mech1-v<X.Y.Z>-<platform>, Mech1-Setup-v<X.Y.Z>.exe. The signed catalog's "files" win over these.
 std::string release_file(rekit::InstallKind kind) {
   using K = rekit::InstallKind;
   switch (kind) {
     case K::kWindowsSetupUser:
-    case K::kWindowsSetupMachine: return "MW1-Rebuild-{tag}-Setup.exe";
-    case K::kMacApp: return "MW1-Rebuild-{tag}-mac.dmg";
-    case K::kAppImage: return "MW1-Rebuild-{tag}-x86_64.AppImage";
+    case K::kWindowsSetupMachine: return "Mech1-Setup-v{version}.exe";
+    case K::kMacApp: return "Mech1-v{version}-mac.dmg";
+    case K::kAppImage: return "Mech1-v{version}-x86_64.AppImage";
 #if defined(_WIN32)
-    case K::kFolder: return "MW1-Rebuild-{tag}-win64.zip";
+    case K::kFolder: return "Mech1-v{version}-win64.zip";
 #else
-    case K::kFolder: return "MW1-Rebuild-{tag}-linux-x86_64.tar.gz";
+    case K::kFolder: return "Mech1-v{version}-linux-x86_64.tar.gz";
 #endif
     default: return "";
   }

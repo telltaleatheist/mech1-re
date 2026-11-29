@@ -261,7 +261,12 @@ def run(*args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
 
 
-STEM = "MW1-Rebuild"
+# The release's files (2026-11-28, the kit's DESIGN.md, Release file names): Mech1-v<X.Y.Z>-<platform> and
+# Mech1-Setup-v<X.Y.Z>.exe. Every release up to 1.1.2 was MW1-Rebuild-<tag>-<platform>, and released copies ask their
+# update for that exact name: tools/package/old_names.py puts byte copies under those names in each release, and the
+# Mac's old-name image is its own flat one (package_mac).
+STEM = "Mech1"
+OLD_STEM = "MW1-Rebuild"
 APP_NAME = "MechWarrior 1 Rebuild"
 PROGRAM = "mw1r"  # the shipped program (the build's target stays mechwarrior, which the tools and traces run)
 BUNDLE_ID = "io.github.mech1re.mechwarrior"  # its own, so it never replaces another game's settings
@@ -306,6 +311,23 @@ def program_version(label):
     """The version the program reports (--status): a release tag's X.Y.Z (mw1r-v1.0.0 -> 1.0.0), else the label."""
     found = re.fullmatch(r"mw1r-v(\d+\.\d+\.\d+)", label)
     return found.group(1) if found else label
+
+
+def file_stem(label):
+    """Mech1-v1.2.0 for the release tag mw1r-v1.2.0, Mech1-<label> for any other build."""
+    version = program_version(label)
+    return f"{STEM}-v{version}" if version != label else f"{STEM}-{label}"
+
+
+def setup_stem(label):
+    """The Setup's name without .exe: Mech1-Setup-v1.2.0 for mw1r-v1.2.0, Mech1-Setup-<label> for any other build."""
+    version = program_version(label)
+    return f"{STEM}-Setup-v{version}" if version != label else f"{STEM}-Setup-{label}"
+
+
+def old_name(label, suffix):
+    """The name every release up to 1.1.2 used: MW1-Rebuild-<label>-<suffix> (suffix "mac.dmg", "Setup.exe", ...)."""
+    return f"{OLD_STEM}-{label}-{suffix}"
 
 
 def release_tag(label):
@@ -574,7 +596,7 @@ def package(root, build, sdl, output, label, game=None, installer=False, tools=N
     if platform_name() == "mac":
         return package_mac(root, build, sdl, output, label, game)
     windows = platform_name() == "win64"
-    name = f"{STEM}-{label}-{platform_name()}"
+    name = f"{file_stem(label)}-{platform_name()}"
     stage = output / name
     if stage.exists():
         shutil.rmtree(stage)
@@ -661,14 +683,14 @@ def find_iscc():
 
 
 def windows_installer(root, stage, output, label, sdl):
-    """MW1-Rebuild-<label>-Setup.exe from the staged folder (tools/package/installer.iss)."""
-    stem = f"{STEM}-{label}"
+    """Mech1-Setup-v<X.Y.Z>.exe (setup_stem) from the staged folder (tools/package/installer.iss)."""
+    stem = setup_stem(label)
     iscc = find_iscc()
     banner = subprocess.run([iscc, "/?"], capture_output=True, text=True)
     print(f"{next(iter((banner.stdout + banner.stderr).splitlines()), 'Inno Setup')} ({iscc})")
     run(iscc, "/Qp", f"/DAppVersion={program_version(label)}", f"/DDist={stage.resolve()}", f"/DStem={stem}",
         f"/O{output.resolve()}", str(root / "tools/package/installer.iss"))
-    setup = output / f"{stem}-Setup.exe"
+    setup = output / f"{stem}.exe"
     if not setup.is_file():
         raise RuntimeError(f"Inno Setup made no {setup.name}")
     write_digest(setup)
@@ -697,7 +719,7 @@ def check_appimage_tools(tools):
 
 
 def appimage(root, stage, output, label, tools, game, sdl):
-    """MW1-Rebuild-<label>-x86_64.AppImage: usr/bin/mw1r with data/ and MechWarrior.ini beside it
+    """Mech1-v<X.Y.Z>-x86_64.AppImage: usr/bin/mw1r with data/ and MechWarrior.ini beside it
     (SDL_GetBasePath), the notices in usr/share/doc (the runtime's in licenses/appimage-runtime), the libraries by linuxdeploy. Needs `tools` holding
     appimage_tools()' files, each with its pinned hash."""
     if not tools:
@@ -725,7 +747,7 @@ def appimage(root, stage, output, label, tools, game, sdl):
     check_paths(root, appdir, root, sdl)
     write_files_record(root, bin_dir)  # after linuxdeploy (it changes the program), before the image; before the smoke too
     smoke(bin_dir / PROGRAM, game)
-    image = output / f"{STEM}-{label}-x86_64.AppImage"
+    image = output / f"{file_stem(label)}-x86_64.AppImage"
     run(str(tools / "appimagetool-x86_64.AppImage"), "--runtime-file", str(tools / "runtime-x86_64"), str(appdir), str(image), env=env)
     result = subprocess.run([str(image.resolve()), "--help"], capture_output=True, text=True, timeout=60, env=env)
     if result.returncode != 0 or f"Usage: {PROGRAM}" not in result.stdout:
@@ -766,7 +788,7 @@ def build_rpaths(otool_lines):
 
 
 def package_mac(root, build, sdl, output, label, game):
-    """MechWarrior 1 Rebuild.app and MW1-Rebuild-<label>-mac.dmg: the program in Contents/MacOS, data/,
+    """MechWarrior 1 Rebuild.app and Mech1-v<X.Y.Z>-mac.dmg (with its flat old-name copy, MW1-Rebuild-<label>-mac.dmg): the program in Contents/MacOS, data/,
     MechWarrior.ini and the notices in Contents/Resources (SDL_GetBasePath), the libraries in
     Contents/Frameworks named @rpath, every binary universal (x86_64 and arm64), signed ad hoc or with a
     Developer ID and the dmg notarized (sign_app, notarize_dmg)."""
@@ -846,26 +868,31 @@ def package_mac(root, build, sdl, output, label, game):
     check_files_record(resources)
     smoke(exe, game)
 
-    dmg = output / f"{STEM}-{label}-mac.dmg"
-    dmg_stage = output / "dmg"
-    for old in (dmg_stage, dmg):
-        if old.is_dir():
-            shutil.rmtree(old)
-        elif old.exists():
-            old.unlink()
-    dmg_stage.mkdir()
-    run("ditto", str(app), str(dmg_stage / app.name))
-    (dmg_stage / "Applications").symlink_to("/Applications")
-    shutil.copy2(resources / "README.txt", dmg_stage / "Read me.txt")
-    check_paths(root, dmg_stage, root, sdl)
-    check_notices(dmg_stage / app.name / "Contents/Resources/licenses")
-    check_files_record(dmg_stage / app.name / "Contents/Resources")
-    run("hdiutil", "create", "-volname", APP_NAME, "-srcfolder", str(dmg_stage), "-ov", "-format", "UDZO", str(dmg),
-        stdout=subprocess.DEVNULL)
-    shutil.rmtree(dmg_stage)
-    notarize_dmg(root, dmg, app)  # stapling changes the dmg: its digest comes after
-    write_digest(dmg)
-    print(f"App: {app}\nDMG: {dmg}")
+    dmg = output / f"{file_stem(label)}-mac.dmg"
+    # Released copies (up to 1.1.2) update from MW1-Rebuild-<tag>-mac.dmg and take only an .app at its root: that
+    # image stays flat, its own image of the same signed app, never a byte copy of the new one.
+    flat = output / old_name(label, "mac.dmg")
+    for image, stage_name in ((dmg, "dmg"), (flat, "dmg-flat")):
+        dmg_stage = output / stage_name
+        for old in (dmg_stage, image):
+            if old.is_dir():
+                shutil.rmtree(old)
+            elif old.exists():
+                old.unlink()
+        dmg_stage.mkdir()
+        run("ditto", str(app), str(dmg_stage / app.name))
+        (dmg_stage / "Applications").symlink_to("/Applications")
+        shutil.copy2(resources / "README.txt", dmg_stage / "Read me.txt")
+        check_paths(root, dmg_stage, root, sdl)
+        check_notices(dmg_stage / app.name / "Contents/Resources/licenses")
+        check_files_record(dmg_stage / app.name / "Contents/Resources")
+        run("hdiutil", "create", "-volname", APP_NAME, "-srcfolder", str(dmg_stage), "-ov", "-format", "UDZO", str(image),
+            stdout=subprocess.DEVNULL)
+        shutil.rmtree(dmg_stage)
+    for image in (dmg, flat):
+        notarize_dmg(root, image, app)  # stapling changes the dmg: its digest comes after
+        write_digest(image)
+    print(f"App: {app}\nDMG: {dmg}\nDMG (old name, flat): {flat}")
     return dmg
 
 

@@ -59,7 +59,7 @@ class PackageTests(unittest.TestCase):
             with patch.object(build_package, "run"), patch.object(build_package, "platform_name", return_value="linux-x86_64"), \
                     patch.object(build_package, "check_served_setup") as served:
                 build_package.package(root, root / "build", root / "sdl", root / "dist", "v0.1.0-test")
-            extracted = root / "dist/smoke/MW1-Rebuild-v0.1.0-test-linux-x86_64"
+            extracted = root / "dist/smoke/Mech1-v0.1.0-test-linux-x86_64"
             served.assert_called_once()
             self.assertTrue(os.path.samefile(served.call_args[0][0], extracted / "mw1r"))
             self.assertEqual([f.name for f in extracted.glob("libSDL3*")], ["libSDL3.so.0"])
@@ -367,18 +367,36 @@ class VersionTests(unittest.TestCase):
             self.assertEqual((plist["CFBundleShortVersionString"], plist["CFBundleVersion"], plist["LSMinimumSystemVersion"]), (shown, shown, "12.0"))
             self.assertNotIn("LSBackgroundOnly", plist)  # the shipped app is one the player sees
 
+    def test_release_names(self):
+        for label, stem, setup, old in (("mw1r-v1.2.0", "Mech1-v1.2.0", "Mech1-Setup-v1.2.0", "MW1-Rebuild-mw1r-v1.2.0-mac.dmg"),
+                                        ("1.0.0-test.436522e", "Mech1-1.0.0-test.436522e", "Mech1-Setup-1.0.0-test.436522e",
+                                         "MW1-Rebuild-1.0.0-test.436522e-mac.dmg")):
+            self.assertEqual((build_package.file_stem(label), build_package.setup_stem(label), build_package.old_name(label, "mac.dmg")),
+                             (stem, setup, old))
+
+    def test_the_program_asks_its_update_for_the_names_packaging_makes(self):
+        # src/SDL/SDLSetup.cpp's release_file, each kind's pattern with {version} as the release's X.Y.Z.
+        source = (Path(build_package.__file__).resolve().parent.parent / "src/SDL/SDLSetup.cpp").read_text(encoding="utf-8")
+        body = source[source.index("std::string release_file(rekit::InstallKind kind)"):]
+        body = body[:body.index("\n}\n")]
+        asked = {p.replace("{version}", "1.2.0") for p in re.findall(r'return "([^"]+)";', body)}
+        stem = build_package.file_stem("mw1r-v1.2.0")
+        made = {build_package.setup_stem("mw1r-v1.2.0") + ".exe", f"{stem}-mac.dmg", f"{stem}-x86_64.AppImage",
+                f"{stem}-win64.zip", f"{stem}-linux-x86_64.tar.gz"}
+        self.assertEqual(asked - {""}, made)
+
     def test_windows_setup(self):
         for label, shown in self.labels:
             with tempfile.TemporaryDirectory() as directory:
                 output = Path(directory)
-                setup = output / f"MW1-Rebuild-{label}-Setup.exe"  # the file keeps the label: the launcher's name for it
+                setup = output / (build_package.setup_stem(label) + ".exe")
                 with patch.object(build_package, "find_iscc", return_value="iscc"), \
                         patch.object(build_package.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "Inno Setup", "")), \
                         patch.object(build_package, "run", side_effect=lambda *args: setup.write_bytes(b"setup")) as iscc:
                     build_package.windows_installer(output, output / "stage", output, label, output)
                 given = iscc.call_args[0]
                 self.assertIn(f"/DAppVersion={shown}", given)
-                self.assertIn(f"/DStem=MW1-Rebuild-{label}", given)
+                self.assertIn(f"/DStem={build_package.setup_stem(label)}", given)
                 self.assertTrue(Path(str(setup) + ".sha256").is_file())
 
 
@@ -512,8 +530,36 @@ class FolderToolTests(unittest.TestCase):
     """check_paths.py and sums.py, run on a folder of their own."""
     tools = Path(build_package.__file__).resolve().parent / "package"
 
-    def tool(self, name, folder):
-        return subprocess.run([sys.executable, "-I", str(self.tools / name), str(folder)], capture_output=True, text=True)
+    def tool(self, name, folder, *flags):
+        return subprocess.run([sys.executable, "-I", str(self.tools / name), *flags, str(folder)], capture_output=True, text=True)
+
+    def test_old_names_copies_every_file_but_the_image_and_checks_them_after_the_sums(self):
+        new = ["Mech1-v1.2.0-win64.zip", "Mech1-Setup-v1.2.0.exe", "Mech1-v1.2.0-x86_64.AppImage",
+               "Mech1-v1.2.0-linux-x86_64.tar.gz", "Mech1-v1.2.0-mac.dmg"]
+        old = ["MW1-Rebuild-mw1r-v1.2.0-win64.zip", "MW1-Rebuild-mw1r-v1.2.0-Setup.exe", "MW1-Rebuild-mw1r-v1.2.0-x86_64.AppImage",
+               "MW1-Rebuild-mw1r-v1.2.0-linux-x86_64.tar.gz"]
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            for n in new:
+                (folder / n).write_bytes(n.encode())
+            # The old-name image is build_package.py's own: without it, no copies are made.
+            self.assertNotEqual(self.tool("old_names.py", folder).returncode, 0)
+            (folder / "MW1-Rebuild-mw1r-v1.2.0-mac.dmg").write_bytes(b"the flat image")
+            made = self.tool("old_names.py", folder)
+            self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
+            for n, o in zip(new, old):
+                self.assertEqual((folder / o).read_bytes(), (folder / n).read_bytes())
+            self.assertEqual((folder / "MW1-Rebuild-mw1r-v1.2.0-mac.dmg").read_bytes(), b"the flat image")
+            self.assertEqual(self.tool("old_names.py", folder, "--check").returncode, 1)  # no SHA256SUMS yet
+            sums = self.tool("sums.py", folder)
+            self.assertEqual(sums.returncode, 0, sums.stderr)
+            checked = self.tool("old_names.py", folder, "--check")
+            self.assertEqual(checked.returncode, 0, checked.stdout)
+            # Broken: a copy that differs, then one that is gone.
+            (folder / old[0]).write_bytes(b"other")
+            self.assertIn("differs", self.tool("old_names.py", folder, "--check").stdout)
+            (folder / old[0]).unlink()
+            self.assertIn(f"{old[0]} is missing", self.tool("old_names.py", folder, "--check").stdout)
 
     def test_check_paths_allows_the_name_only_in_a_public_github_address(self):
         name = "someonemadeup"

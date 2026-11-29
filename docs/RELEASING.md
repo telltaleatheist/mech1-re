@@ -171,14 +171,30 @@ version too (`MECHWARRIOR_VERSION`, the `version` `--status` reports), a
 release tag's number alone (`mw1r-v1.0.0` reports `1.0.0`); the Mac app's
 Info.plist and the Windows Setup show the same. Packaging with a
 release's label is refused unless the tree is a git checkout at that tag with
-nothing changed, added or missing (ignored files don't count). Each
-platform's files are named `MW1-Rebuild-<label>-...`:
+nothing changed, added or missing (ignored files don't count). A release's
+files are named `Mech1-v<X.Y.Z>-<platform>` and `Mech1-Setup-v<X.Y.Z>.exe`
+(any other label's `Mech1-<label>-...`; the kit's DESIGN.md, Release file
+names):
 
 | Platform | Made on | Files |
 |---|---|---|
-| Windows x64 | Windows, MSVC | `-win64.zip`, and with `--installer` `-Setup.exe` (Inno Setup) |
-| macOS | a Mac | `-mac.dmg` (`MechWarrior 1 Rebuild.app`; a release's signed with a Developer ID and notarized, a check build's ad hoc), universal (x86_64 and arm64), macOS 12 and later |
-| Linux x86-64 | Linux or WSL | `-linux-x86_64.tar.gz`, and with `--installer` `-x86_64.AppImage` |
+| Windows x64 | Windows, MSVC | `Mech1-v<X.Y.Z>-win64.zip`, and with `--installer` `Mech1-Setup-v<X.Y.Z>.exe` (Inno Setup) |
+| macOS | a Mac | `Mech1-v<X.Y.Z>-mac.dmg` and its flat old-name image (below) (`MechWarrior 1 Rebuild.app`; a release's signed with a Developer ID and notarized, a check build's ad hoc), universal (x86_64 and arm64), macOS 12 and later |
+| Linux x86-64 | Linux or WSL | `Mech1-v<X.Y.Z>-linux-x86_64.tar.gz`, and with `--installer` `Mech1-v<X.Y.Z>-x86_64.AppImage` |
+
+**Old names (2026-11-28).** Every release up to 1.1.2 was
+`MW1-Rebuild-mw1r-v<X.Y.Z>-<platform>` (`-win64.zip`, `-Setup.exe`, `-mac.dmg`,
+`-x86_64.AppImage`, `-linux-x86_64.tar.gz`), and each of those copies asks its
+update for that exact name. So every release also carries its files under the
+old names: `tools/package/old_names.py <folder>` makes byte copies before
+`sums.py`, and `old_names.py --check <folder>` after it fails unless every new
+name has its old one, both in `SHA256SUMS`. The Mac's is no byte copy: a
+released copy's update takes only an .app at the image's root, so
+`build_package.py` makes `MW1-Rebuild-<label>-mac.dmg` as its own flat image of
+the same signed app, notarized too. The signed catalog's `mw1r` entry gives
+the new names in `files` (`assets` keeps the old ones, which launchers up to
+2.2.0 read). A row of `old_names.py`'s list goes when the download counts show
+its old name is no longer fetched.
 
     python tools/build_package.py --sdl SDL_SOURCE --label LABEL [--game GAME] [--installer] [--appimage-tools DIR]
 
@@ -309,11 +325,15 @@ any of this. What fails a step stops the release.
    set up at once) and the served setup passed, none skipped.
    The dmg must also pass `spctl -a -vv -t install` and
    `xcrun stapler validate`.
-4. Put the five packages in one empty folder (`-win64.zip`, `-Setup.exe`,
-   `-mac.dmg`, `-x86_64.AppImage` and `-linux-x86_64.tar.gz`), check each
-   against its `.sha256`, then write the one list:
+4. Put the six packages in one empty folder (`Mech1-v<X.Y.Z>-win64.zip`,
+   `Mech1-Setup-v<X.Y.Z>.exe`, `Mech1-v<X.Y.Z>-mac.dmg`, the flat
+   `MW1-Rebuild-mw1r-v<X.Y.Z>-mac.dmg`, `Mech1-v<X.Y.Z>-x86_64.AppImage` and
+   `Mech1-v<X.Y.Z>-linux-x86_64.tar.gz`), check each against its `.sha256`,
+   then make the old names' copies, write the one list and check both names:
 
+       python3 -I tools/package/old_names.py FOLDER
        python3 -I tools/package/sums.py FOLDER
+       python3 -I tools/package/old_names.py --check FOLDER
 
 5. Check each package by hand on its system ("Before calling a package
    validated", below), from the file that will be uploaded. `Setup.exe` is the
@@ -330,7 +350,7 @@ any of this. What fails a step stops the release.
 7. Publish, with the notes as the text:
 
        gh release create mw1r-vX.Y.Z --verify-tag --title "MechWarrior 1 Rebuild X.Y.Z" \
-         --notes-file NOTES <the five packages> SHA256SUMS
+         --notes-file NOTES <the ten files: each package under both names> SHA256SUMS
 
    Not a draft and not a prerelease: the launcher takes only a published, full
    release, and installs nothing without the package's line in `SHA256SUMS`.
