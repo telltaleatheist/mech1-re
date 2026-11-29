@@ -1,5 +1,7 @@
 #include "Setup.h"
 
+#include "FileCheck.h"
+
 #include "mechwarrior/combat_installation.h"
 
 #include <rekit/archive.h>
@@ -384,11 +386,18 @@ Check check_install(const std::string& dir, bool imported) {
   if (btech.empty()) return c.why = "no BTECH.EXE", c;
   c.version = btech_revision(read_file(btech, 1u << 20));
   if (c.version.empty()) return c.why = "BTECH.EXE is not a revision this program knows", c;
-  c.state = rekit::Status::kReady;
-  if (!imported && any_case(dir, "MW_MAIN.EXE").empty()) {
-    c.state = rekit::Status::kIncomplete;
+  if (!imported && any_case(dir, "MW_MAIN.EXE").empty())
     c.missing.push_back("MW_MAIN.EXE (the game's main program, read once for the story)");
+  std::vector<std::string> absent;
+  for (const GameFile& f : game_files())
+    if ((!imported || f.when != GameFile::When::kImport) && any_case(dir, f.name).empty()) absent.emplace_back(f.name);
+  if (!absent.empty()) {
+    std::string names;
+    for (size_t i = 0; i < absent.size() && i < kNamed; ++i) names += (i ? ", " : "") + absent[i];
+    if (absent.size() > kNamed) names += " and " + std::to_string(absent.size() - kNamed) + " more";
+    c.missing.push_back("files the game needs are missing: " + names);
   }
+  c.state = c.missing.empty() ? rekit::Status::kReady : rekit::Status::kIncomplete;
   return c;
 }
 

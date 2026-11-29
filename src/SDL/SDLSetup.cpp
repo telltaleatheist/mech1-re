@@ -184,7 +184,7 @@ std::string run_screen(bool setupOnly, const std::string& found, bool searched, 
   o.user_folder = user, o.default_out = game_install(user), o.program_dir = program_dir();
   if (searched) o.look_first = found;  // found by the search: offered, to copy in or pass over
   else if (!found.empty()) {
-    o.in_use = found, o.play_button = !setupOnly;
+    o.in_use = found, o.play_button = !setupOnly && setup::check_install(found, setup::story_imported(user)).state == rekit::Status::kReady;
     const std::string files = say_files(setup::check_folder(found, setup::story_imported(user)));
     if (!files.empty()) o.notice = "The files in use: " + files;
     o.same_words = "Those are the files in use. Pick another copy.";
@@ -579,15 +579,21 @@ int MwSetupResolveGame(MwSetupMode mode, char* folder, size_t size) {
   rekit::sdl::unattended() = [] { return unattended(); };
   const bool setupOnly = mode == MW_SETUP_ONLY;  // its errors go to the launcher as JSON; no PLAY on the screen
   const std::string user = setup::user_folder();
-  if (const std::string moved = move_old_install(user, mwSdlGameFolder); !moved.empty() && mwSdlGameFolder[0] &&
-      moved.size() < sizeof(mwSdlGameFolder)) {
-    std::strcpy(mwSdlGameFolder, moved.c_str());
-    MwSdlSaveUserText("game_folder", mwSdlGameFolder);
+  if (const std::string moved = move_old_install(user, mwSdlGameFolder); !moved.empty() && mwSdlGameFolder[0]) {
+    if (moved.size() < sizeof(mwSdlGameFolder)) {
+      std::strcpy(mwSdlGameFolder, moved.c_str());
+      MwSdlSaveUserText("game_folder", mwSdlGameFolder);
+    } else {  // the next start still finds it, as the game's folder's install/
+      std::fprintf(stderr, "setup: game_folder not updated: path too long (%s)\n", moved.c_str());
+    }
   }
   std::string game;
   bool searched = false;
   const std::string found = setup::find_install(mwSdlGameFolder, user, program_dir(), &searched, game_install(user));
-  if (mode == MW_SETUP_PLAY && !found.empty() && !searched) game = found;
+  // A copy with files missing is never played: the setup opens on it (its PLAY hidden); a hidden run fails, saying why.
+  if (mode == MW_SETUP_PLAY && !found.empty() && !searched &&
+      setup::check_install(found, setup::story_imported(user)).state == rekit::Status::kReady)
+    game = found;
   // A test's stand-in for the player's pick: walked and copied in with no screen.
   if (const char* scripted = std::getenv("MECHWARRIOR_SETUP_PICK"); game.empty() && scripted) {
     std::string why;
@@ -597,7 +603,17 @@ int MwSetupResolveGame(MwSetupMode mode, char* folder, size_t size) {
   // A check's hidden screen (REKIT_SETUP_FRAMES, the kit's hooks driving it; still no picker), else none unattended.
   const bool checked = std::getenv("REKIT_SETUP_FRAMES") != nullptr;
   if (game.empty() && unattended() && !checked) {
-    say_error(setupOnly, "No copy of " + std::string(setup::kTitle) + " is set up, and no player is at this run.");
+    std::string why = "No copy of " + std::string(setup::kTitle) + " is set up, and no player is at this run.";
+    if (!found.empty() && !searched) {
+      const setup::Check c = setup::check_install(found, setup::story_imported(user));
+      if (c.state == rekit::Status::kIncomplete) {
+        why = "The copy in " + found + " can't be played:";
+        for (const std::string& m : c.missing) why += " " + m + ";";
+        why.back() = '.';
+        why += " No player is at this run to pick another.";
+      }
+    }
+    say_error(setupOnly, why);
     return setupOnly ? rekit::kSetupFailed : rekit::kSetupCancelled;
   }
   if (game.empty()) {  // a player is here (or a check): the kit's setup screen

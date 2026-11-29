@@ -262,6 +262,27 @@ def game_folder(a, work, base, game):
     st = json.loads(p.stdout.strip().splitlines()[-1]) if p.stdout.strip() else {}
     check(st.get("files", {}).get("state") == "ready" and same(st.get("files", {}).get("where", ""), install),
           "--status after it: ready in L/install")
+    # A copy missing a file the program opens (finding 2) is never played: a hidden start fails, saying why.
+    cockpit = find_any_case(install, "COCKPIT.BMP")
+    os.rename(cockpit, cockpit + ".kept")
+    log = start(program, [], dict(unpicked, MECHWARRIOR_SAVE_DIRECTORY=user, MW1O_HIDDEN="1"))
+    check(not any(l.startswith("setup: game files ") for l in log) and
+          any("can't be played" in l and "COCKPIT.BMP" in l for l in log),
+          "a data file missing (COCKPIT.BMP): a hidden start doesn't play, the log says why (%s)" %
+          next((l for l in log if "COCKPIT" in l or "No copy" in l), "no line"))
+    log = os.path.join(user, "mechwarrior.log")
+    if os.path.exists(log):
+        os.remove(log)
+    p, _ = run(program, [], dict(unpicked, MECHWARRIOR_SAVE_DIRECTORY=user, REKIT_SETUP_FRAMES="30", SDL_VIDEO_DRIVER="dummy"))
+    said = p.stdout + (open(log, errors="replace").read() if os.path.exists(log) else "")  # a start logs to the file
+    shown = [l for l in said.splitlines() if l.startswith("setup: screen files: ")]
+    check(shown and "QUIT" in shown[0] and "PLAY" not in shown[0] and "setup: game files " not in said,
+          "a start with a player (a check's screen): the setup opens on it without PLAY (%s)" % (shown[0] if shown else "no screen"))
+    p, _ = run(program, ["--status"], dict(unpicked, MECHWARRIOR_SAVE_DIRECTORY=user))
+    st = json.loads(p.stdout.strip().splitlines()[-1]) if p.stdout.strip() else {}
+    check(st.get("files", {}).get("state") == "incomplete" and "COCKPIT.BMP" in json.dumps(st),
+          "--status: incomplete, naming it (%s)" % st.get("files", {}))
+    os.rename(cockpit + ".kept", cockpit)
 
     user, old, made = earlier("gf-own", remember=game)
     place, program = package("Own Place")
@@ -370,7 +391,7 @@ def main():
         env = dict(base, MECHWARRIOR_SAVE_DIRECTORY=user)
         p, _ = run(a.program, ["--setup"], dict(env, MECHWARRIOR_SETUP_PICK=os.path.join(pick, "BTECH.EXE")))
         check(p.returncode == 0, "--setup from a pick of BTECH.EXE exits 0 (%d)" % p.returncode)
-        check("setup: files: missing: " in p.stdout and "You can continue, or choose another copy." in p.stderr,
+        check("setup: files: missing: " in p.stdout and "It can't be played without them: choose another copy." in p.stderr,
               "a scripted pick's missing files are logged and said, and it is installed all the same")
         install = os.path.join(user, "install")
         check(os.path.isfile(os.path.join(install, "BTECH.EXE")), "the copy is in the player's folder's install")
@@ -381,11 +402,11 @@ def main():
         p, took = run(a.program, ["--status"], env)
         st = json.loads(p.stdout.strip().splitlines()[-1]) if p.stdout.strip() else {}
         files = st.get("files", {})
-        check(files.get("state") == "ready" and os.path.normcase(os.path.normpath(files.get("where", ""))) ==
-              os.path.normcase(os.path.normpath(install)), "--status after the setup: ready, where = the install")
+        check(files.get("state") == "incomplete" and os.path.normcase(os.path.normpath(files.get("where", ""))) ==
+              os.path.normcase(os.path.normpath(install)), "--status after the setup: incomplete (files missing), where = the install")
         check(files.get("data") == "1990-01-22", "--status: the revision")
-        check(p.stdout.count("\n") == 1 and "Missing: MW_EGA.EXE, 6X6.FNT, FOX88.FNT and 114 more." in st.get("note", ""),
-              "--status: ready, its note names the missing files (%s)" % st.get("note"))
+        check(p.stdout.count("\n") == 1 and files.get("missing") == ["files the game needs are missing: MW_EGA.EXE, 6X6.FNT, FOX88.FNT and 114 more"],
+              "--status: what is missing, named (%s)" % files.get("missing"))
         check(tree(work) == before, "break: --status wrote nothing after a setup either")
         check(took < 1.0, "--status found the game in %.2f s (< 1 s)" % took)
 
@@ -412,6 +433,10 @@ def main():
 
         # The menu's CHANGE: --setup --then-play, the files in use after it. Set up again: the game plays the new
         # files; cancelled or failed: the ones it had (that folder, else the remembered one).
+        # From here the copy in use is whole: a copy with files missing is never played.
+        for f in os.listdir(game):
+            if os.path.isfile(os.path.join(game, f)) and not find_any_case(install, f):
+                shutil.copyfile(os.path.join(game, f), os.path.join(install, f.upper()))
         play = dict(env, **alone, SDL_AUDIO_DRIVER="dummy")
         had = "setup: game files " + install
         out = then_play(a.program, [install], play)
@@ -443,7 +468,7 @@ def main():
         check("setup: screen confirm: MECHWAR, INSTALL, CHANGE FOLDER, BACK" in out and
               "setup: work: INSTALLING MECHWARRIOR 1" in out, "the screen's log: offered, then installing")
         check(any(l.startswith("setup: found plate: ") and "MechWarrior 1 (1990-01-22). 117 files missing: the first start can't import the story, and more. "
-                  "You can continue." in l for l in out),
+                  "It can't be played without them." in l for l in out),
               "the screen's offer says what is missing, in short")
         check(any(" files copied into " in l and "Missing: MW_EGA.EXE, 6X6.FNT, FOX88.FNT and 114 more." in l for l in out),
               "and so does what it says when it is set up")

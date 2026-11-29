@@ -115,7 +115,10 @@ struct Check {
   std::vector<std::string> missing;  // kIncomplete: in plain words
   std::string why;                   // kMissing: why this folder is not the game
 };
-// Whether `dir` is a playable copy: a known BTECH.EXE, and MW_MAIN.EXE beside it until the story is imported.
+// Whether `dir` is a playable copy: a known BTECH.EXE, MW_MAIN.EXE beside it until the story is imported, and every
+// other file the program opens (FileCheck.h's list; the import's own only until the import). One missing is
+// kIncomplete, which a start never plays: the setup opens on it, without PLAY. Damaged or different files don't change
+// the state: CHECK MY FILES and the setup's note say so.
 Check check_install(const std::string& dir, bool imported);
 
 // `dir` when it holds BTECH.EXE, else the first folder under it, `depth` levels down at most (shallowest first,

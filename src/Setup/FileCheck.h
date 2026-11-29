@@ -1,6 +1,7 @@
 // The game's files against the ones this program knows: what a copy lacks, what
-// in it is known to be damaged, and what differs. A report for the player, who
-// can always go on; it stops nothing. Names, sizes and SHA-256 only.
+// in it is known to be damaged, and what differs. A report for the player; a
+// missing file also makes the copy incomplete (Setup.h check_install), which is
+// never played, while damaged and different ones stop nothing. Names, sizes and SHA-256 only.
 // BTECH.EXE and MW_MAIN.EXE have their own checks (Setup.h) and aren't here;
 // nor are the saves, or any file the program doesn't open.
 #pragma once

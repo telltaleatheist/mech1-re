@@ -370,8 +370,8 @@ void files_game_free(const fs::path& work) {
   check(r.effects == std::vector<std::string>{"nothing starts", "a battle stops", "a look stops"}, "files: what fails, each once");
   std::string note = setup::files_note(r);
   check(note == "Missing: A.DAT, B.DAT, C.DAT. Known to be damaged: D.DAT. As it is, nothing starts; a battle stops and 1 more. "
-                "You can continue, or choose another copy.", "files: the note: " + note);
-  check(setup::files_pick_note(r) == "3 files missing, D.DAT damaged: nothing starts, and more. You can continue.", "files: beside INSTALL, in short");
+                "It can't be played without them: choose another copy.", "files: the note: " + note);
+  check(setup::files_pick_note(r) == "3 files missing, D.DAT damaged: nothing starts, and more. It can't be played without them.", "files: beside INSTALL, in short");
   check(setup::files_status_note(r) == "Missing, damaged or different: A.DAT, B.DAT, C.DAT and 1 more.", "files: --status' line");
   // Different: the same length, another length, empty. Never called damaged.
   write(dir / "A.DAT", "the fixst"), write(dir / "B.DAT", b + " and more"), fs::remove(dir / "C.DAT"), write(dir / "C.DAT", "");
@@ -463,6 +463,11 @@ void with_game(const fs::path& work, const char* game_env, const char* ref_env, 
   fs::create_directories(copy);
   fs::copy_file(r1990, copy / "BTECH.EXE");
   fs::copy_file(main_exe, copy / "MW_MAIN.EXE");
+  const auto put_data = [&game](const fs::path& into) {  // every other file the program opens: a copy that plays
+    for (const setup::GameFile& g : setup::game_files())
+      if (const std::string at = rekit::any_case_path(game.string(), g.name); !at.empty()) fs::copy_file(at, into / g.name);
+  };
+  put_data(copy);
   write(copy / "SAVED.DAT", "x");
   write(copy / "nev_univ.exe", "a stand-in");  // left out by name, without case
   check(setup::game_in(picked.string()) == copy.string(), "game_in finds the copy a level down");
@@ -555,6 +560,25 @@ void with_game(const fs::path& work, const char* game_env, const char* ref_env, 
   fs::remove(rekit::any_case_path(out.string(), "MW_MAIN.EXE"));
   check(setup::check_install(out.string(), false).state == rekit::Status::kIncomplete, "no MW_MAIN.EXE before the import: incomplete");
   check(setup::check_install(out.string(), true).state == rekit::Status::kReady, "no MW_MAIN.EXE after the import: ready");
+  // Incomplete without a file the program opens (finding 2); the import's own only until the import.
+  {
+    const std::string cockpit = rekit::any_case_path(out.string(), "COCKPIT.BMP");
+    const std::string kept = (work / "COCKPIT.BMP.kept").string();
+    fs::rename(cockpit, kept);
+    const setup::Check c = setup::check_install(out.string(), true);
+    check(c.state == rekit::Status::kIncomplete && c.missing.size() == 1 &&
+              c.missing[0] == "files the game needs are missing: COCKPIT.BMP",
+          "a data file missing (COCKPIT.BMP): incomplete, named (" + (c.missing.empty() ? std::string() : c.missing[0]) + ")");
+    fs::rename(kept, cockpit);
+    const std::string ega = rekit::any_case_path(out.string(), "MW_EGA.EXE");
+    fs::rename(ega, kept);
+    const setup::Check before = setup::check_install(out.string(), false);
+    check(before.state == rekit::Status::kIncomplete && !before.missing.empty() &&
+              before.missing.back() == "files the game needs are missing: MW_EGA.EXE",
+          "the import's MW_EGA.EXE missing before it: incomplete, named");
+    check(setup::check_install(out.string(), true).state == rekit::Status::kReady, "and after it: ready");
+    fs::rename(kept, ega);
+  }
   // Choosing again: the search passes over the copies it is told of.
   const fs::path drop = work / "drop";
   fs::create_directories(drop);
@@ -579,6 +603,7 @@ void with_game(const fs::path& work, const char* game_env, const char* ref_env, 
   fs::create_directories(user_1989 / "install");
   fs::copy_file(ref, user_1989 / "install" / "BTECH.EXE");
   fs::copy_file(main_exe, user_1989 / "install" / "MW_MAIN.EXE");
+  put_data(user_1989 / "install");  // the two copies hold the same data files
   const rekit::Status st_1989 = setup::status("", user_1989.string(), (work / "notgame").string(), "test");
   check(st_1989.state == rekit::Status::kReady && st_1989.data == "1989", "status: the copy is 1989 (" + st_1989.data + ")");
 
@@ -595,7 +620,8 @@ void with_game(const fs::path& work, const char* game_env, const char* ref_env, 
   check(f.kind == rekit::Found::kInstall && f.version == v_ref && f.root == "mechwarrior/MECHWAR/", "find_source: the zip holds mech1 " + v_ref);
   const fs::path zout = work / "zuser" / "install";
   r = setup::install(f, zout.string());
-  check(r.ok && setup::check_install(zout.string(), false).state == rekit::Status::kReady, "installed from a zip: ready");
+  check(r.ok && setup::check_install(zout.string(), false).state == rekit::Status::kIncomplete,
+        "installed from a zip: in, and incomplete (the zip holds only the two programs)");
   check(!fs::exists(work / "ESCAPE.TXT") && !fs::exists(work / "zuser" / "ESCAPE.TXT") && !fs::exists(zout / "OTHER.TXT"),
         "break: nothing outside the game's folder in the zip is written");
   check(fs::exists(zip), "the zip is left as it was");

@@ -183,8 +183,9 @@ std::string files_note(const FilesReport& r) {
   if (!r.different.empty())
     add((r.different.size() == 1 ? "1 file differs" : std::to_string(r.different.size()) + " files differ") +
         " from the copies this program knows: " + some(r.different) + ".");
-  add(r.missing.empty() && r.damaged.empty() ? "You can continue. A changed or different edition may still work."
-                                             : "You can continue, or choose another copy.");
+  add(!r.missing.empty()  ? "It can't be played without them: choose another copy."
+      : r.damaged.empty() ? "You can continue. A changed or different edition may still work."
+                          : "You can continue, or choose another copy.");
   return out;
 }
 
@@ -202,7 +203,7 @@ std::string files_pick_note(const FilesReport& r) {
   if (!r.damaged.empty()) add(count(r.damaged, " files") + " damaged");
   if (!r.different.empty()) add(count(r.different, " files") + " different");
   out += ": " + (r.effects.empty() ? std::string("something may stop") : r.effects[0]) + (r.effects.size() > 1 ? ", and more" : "") + ".";
-  return out + " You can continue.";
+  return out + (r.missing.empty() ? " You can continue." : " It can't be played without them.");
 }
 
 std::string files_status_note(const FilesReport& r) {

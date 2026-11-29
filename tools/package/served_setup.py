@@ -137,13 +137,18 @@ def any_case(folder, name):
     raise RuntimeError("The game's folder has no " + name)
 
 
-def copy_of(game, folder, files=0, main=True):
-    """The game's two programs, without the rest of its files, and `files` made-up files more."""
+def copy_of(game, folder, files=0, main=True, data=True):
+    """The game's two programs, its other files unless `data` is false (a copy with files missing, which is never
+    played), and `files` made-up files more."""
     folder = Path(folder)
     folder.mkdir(parents=True)
     shutil.copyfile(str(any_case(game, "BTECH.EXE")), str(folder / "BTECH.EXE"))
     if main:
         shutil.copyfile(str(any_case(game, "MW_MAIN.EXE")), str(folder / "MW_MAIN.EXE"))
+    if data:
+        for f in sorted(os.listdir(str(game))):
+            if f.upper() not in ("BTECH.EXE", "MW_MAIN.EXE") and os.path.isfile(os.path.join(str(game), f)):
+                shutil.copyfile(os.path.join(str(game), f), str(folder / f.upper()))
     for i in range(files):
         (folder / ("F%05d.DAT" % i)).write_bytes(b"made up %d\n" % i * 60)
     return folder
@@ -310,16 +315,17 @@ def _checks(program, env, scratch, game=None):
     a = run("user", ["--look", copy / "BTECH.EXE"])
     yield a.clean() and a.code == 0 and a.last.get("ok") and not a.last.get("in_place") and same(a.last.get("path"), copy) and \
         same(Path(a.last.get("into", "")).parent, user), "look: the pick of BTECH.EXE (%s)" % a
-    yield "files missing" in a.last.get("words", "") and "You can continue." in a.last.get("words", "") and "\n" not in a.last["words"], \
-        "look: its words are the short ones, with what is missing (%s)" % a.last.get("words")
+    thin = run("user", ["--look", copy_of(game, scratch / "thin" / "MECHWAR", data=False) / "BTECH.EXE"])
+    yield "files missing" in thin.last.get("words", "") and "It can't be played without them." in thin.last.get("words", "") and \
+        "\n" not in thin.last.get("words", "x\n"), "look: a copy with files missing: the short words say so (%s)" % thin.last.get("words")
     log = (user / "setup.log").read_text(encoding="utf-8")
     yield "setup: files: missing: " in log and not a.stderr, "look: the file check's line is in setup.log, not on stdout or stderr"
     yield tree(user) == [], "break: a look makes nothing but the log"
     a = run("user", ["--install", copy])
     install = user / "install"
     yield a.clean() and a.code == 0 and a.last.get("ok") and same(a.last.get("where"), install), "install: done (%s)" % a
-    yield "files copied into" in a.last.get("summary", "") and "Missing: MW_EGA.EXE, 6X6.FNT, FOX88.FNT and" in a.last.get("summary", ""), \
-        "install: its summary says what is missing"
+    yield "files copied into" in a.last.get("summary", "") and "Missing" not in a.last.get("summary", ""), \
+        "install: its summary says it is set up, nothing missing (%s)" % a.last.get("summary")
     yield (install / "BTECH.EXE").is_file() and tree(copy) == before, "install: copied, the original left as it was"
     yield same(remembered(user), install), "install: remembered in MechWarrior.ini"
     yield sorted(os.listdir(str(user))) == ["MechWarrior.ini", "install", "setup.log"], "install: nothing else left"
