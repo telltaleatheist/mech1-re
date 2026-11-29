@@ -20,9 +20,14 @@ int MwSetupPrintStatus(void);
  * MwSetupServe answers; `words` are the ask and what follows it. What it installs or copies is remembered as after the
  * setup screen. Returns the launcher contract's exit; wrong arguments get one line saying so and exit 2. */
 /* A Mac app run from directly in /Applications or ~/Applications: moved into its game folder in the family folder and
- * started again from there (rekit::sdl::move_loose_mac_app_at_start); true when it was and this run should end. Never
- * for the launcher's asks, --status or --help. */
+ * started again from there (rekit::sdl::move_loose_mac_app_at_start); true when it was and this run should end. Only
+ * when MwSetupMovesLooseApp says so. */
 bool MwSetupMoveLooseMacApp(void);
+/* Whether a start may move a loose Mac app: only a player's plain start, `argc` the start's own (before --data and the
+ * pilot's words are taken out), none at all, and a player at it (not `unattended`, MwSetupUnattended, nor `scripted`,
+ * MwSdlScriptedRun). The restart through `open` takes no arguments, so a --setup, CHANGE (--setup --then-play) or
+ * folder start would lose what it was started for, and a run no player is at never moves anything. */
+bool MwSetupMovesLooseApp(int argc, bool unattended, bool scripted);
 bool MwSetupServedAsk(int count, char **words);
 int MwSetupServe(int count,char **words);
 /* No player at this run: a hidden or scripted one (MW1O_HIDDEN, an offscreen

@@ -540,6 +540,8 @@ bool MwSetupMoveLooseMacApp(void) {
                                                  [](const std::string& line) { std::fprintf(stderr, "setup: %s\n", line.c_str()); });
 }
 
+bool MwSetupMovesLooseApp(int argc, bool unattended, bool scripted) { return argc == 1 && !unattended && !scripted; }
+
 bool MwSetupServedAsk(int count, char** words) {
   return rekit::sdl::serves_setup(std::vector<std::string>(words, words + count));
 }

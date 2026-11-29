@@ -218,6 +218,17 @@ void download(const fs::path& work, const char* game, const char* ref) {
 
 }  // namespace
 
+// Only a player's plain start moves a loose Mac app: no words (a --setup, CHANGE or folder start keeps them), and a
+// player at it.
+void loose_app_moves(void) {
+  check(MwSetupMovesLooseApp(1, false, false), "a plain start with a player at it may move a loose app");
+  check(!MwSetupMovesLooseApp(2, false, false), "a start with a word (--setup, a folder) never moves it");
+  check(!MwSetupMovesLooseApp(3, false, false), "the menu's CHANGE (--setup --then-play) never moves it");
+  check(!MwSetupMovesLooseApp(1, true, false), "a hidden or unattended start never moves it");
+  check(!MwSetupMovesLooseApp(1, false, true), "a scripted start never moves it");
+  check(!MwSetupMovesLooseApp(0, false, false), "a start with no program name never moves it");
+}
+
 int main(int argc, char** argv) {
   if (argc != 2) return std::fprintf(stderr, "usage: setup_download_test <work folder>\n"), 2;
   const fs::path work = fs::absolute(argv[1]).lexically_normal();  // a catalog's addresses hold no ".."
@@ -225,6 +236,7 @@ int main(int argc, char** argv) {
   fs::remove_all(work, ec);  // the test's own folder (the build dir's setup_download_work)
   fs::create_directories(work);
   recipe(work);
+  loose_app_moves();
 #if REKIT_HAVE_LIBARCHIVE
   download(work, std::getenv("MW1O_GAME"), std::getenv("MW1O_BTECH_REFERENCE"));
 #else
