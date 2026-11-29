@@ -20,6 +20,7 @@ from the original DOS game across.** The files have new, shorter names (below). 
   `install` folder inside the game's own folder, beside the program, not into your personal folder. The copy earlier
   versions made is moved there once, at the first start. If the game's folder can't be written to, the copy stays in
   your personal folder, as before.
+- **Installed for all users: every account can set the game up, and the install folder keeps its permissions.**
 - **A copy with a file missing isn't played.** If the game files you chose lack a file the game needs, the setup window
   opens and names what is missing, with no PLAY button, instead of starting a game that would stop part way. A damaged
   file or one unlike the ones this project knows is still only pointed out, and you can go on.

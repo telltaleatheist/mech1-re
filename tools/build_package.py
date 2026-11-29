@@ -420,6 +420,14 @@ def sign_app(root, app, frameworks, exe, entitlements):
     run("codesign", "--verify", "--deep", "--strict", str(app))
 
 
+def notarize_app(root, app):
+    """With a Developer ID, the kit's `notarize`: the app notarized and its ticket stapled before any image is made of
+    it, so every image carries a stapled app. Nothing has started the app (the smoke's own start runs a ditto copy:
+    check_own_signature). Without one, nothing."""
+    if developer_id():
+        run(str(root / SIGNER), "notarize", str(app))
+
+
 def notarize_dmg(root, dmg, app):
     """With a Developer ID, the kit's `dmg`: the dmg signed, notarized (refused unless Apple accepts
     it), its ticket stapled to it and to the app, and Gatekeeper's verdict checked. Without one,
@@ -1054,6 +1062,7 @@ def package_mac(root, build, sdl, output, label, game):
     sign_app(root, app, frameworks, exe, str(root / "tools/package/mechwarrior.entitlements"))
     check_files_record(resources)
     smoke(exe, game)
+    notarize_app(root, app)  # stapled before the images are made of it
 
     dmg = output / f"{file_stem(label)}-mac.dmg"
     # Released copies (up to 1.1.2) update from MW1-Rebuild-<tag>-mac.dmg and take only an .app at its root: that

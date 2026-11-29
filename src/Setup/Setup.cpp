@@ -467,6 +467,8 @@ bool story_imported(const std::string& user) {
 Check check_install(const std::string& dir, bool imported) {
   Check c;
   if (!is_dir(dir)) return c.why = "no such folder", c;
+  // A put-in-place stopped part way (the kit's fill mark in it): finished first, from a stage that was whole.
+  if (rekit::filling(dir)) rekit::finish_fill(dir);
   const std::string btech = any_case(dir, "BTECH.EXE");
   if (btech.empty()) return c.why = "no BTECH.EXE", c;
   c.version = btech_revision(read_file(btech, 1u << 20));
@@ -592,8 +594,11 @@ Installed install(const rekit::Found& found, const std::string& out_dir, const P
     return fail("That is not " + std::string(kTitle) + ": nothing was copied.");
   if (out_dir.empty()) return fail("There is no folder to copy the game into.");
   std::error_code ec;
-  const fs::path dest(out_dir), tmp(out_dir + ".new"), lock_file(out_dir + ".lock");
-  fs::create_directories(dest.parent_path(), ec);
+  // When the install folder is there (a Setup's, which may be the one folder a player can change: an all-users install),
+  // the lock and the copy are made inside it and put in place there (rekit::put_in_folder): nothing is written beside
+  // it and it keeps its own rights. Only a missing one is made by a swap from <out_dir>.new beside it.
+  const fs::path dest(out_dir), lock_file(rekit::fill_lock(out_dir));
+  if (!fs::exists(dest, ec)) fs::create_directories(dest.parent_path(), ec);
   InstallLock lock;
   switch (lock.take(lock_file)) {
     case InstallLock::kTaken: break;
@@ -602,9 +607,12 @@ Installed install(const rekit::Found& found, const std::string& out_dir, const P
       return fail("The file " + lock_file.string() + " is in the way, and it was not touched. Move it somewhere else, or delete it "
                   "if you don't need it, then set the game up again.");
   }
-  // tmp is ours only when it carries the marker (an earlier run's, stopped); else it is the player's, and never
+  // The lock first: the stage's place clears an earlier run's stopped stage inside the folder (the kit's name, ours).
+  const fs::path tmp(rekit::stage_folder(out_dir));
+  const bool inside = tmp != fs::path(out_dir + ".new");
+  // Beside: tmp is ours only when it carries the marker (an earlier run's, stopped); else it is the player's, and never
   // deleted. It is made and marked before anything goes in it, so a run killed at any point leaves one that is ours.
-  if (fs::exists(tmp, ec) && !fs::exists(tmp / kInstallMarker, ec) && !(fs::is_directory(tmp, ec) && fs::is_empty(tmp, ec)))
+  if (!inside && fs::exists(tmp, ec) && !fs::exists(tmp / kInstallMarker, ec) && !(fs::is_directory(tmp, ec) && fs::is_empty(tmp, ec)))
     return fail("The folder " + tmp.string() + " is in the way, and nothing in it was touched. Move that folder somewhere "
                 "else, or delete it if you don't need it, then set the game up again.");
   const auto stage = [&](const std::string& from) -> std::string {  // "" or why not
@@ -630,10 +638,13 @@ Installed install(const rekit::Found& found, const std::string& out_dir, const P
       return fail("The folder " + src + " holds far more than " + std::string(kTitle) +
                   ", which is about 1 MB: nothing was copied. Put the game's files in a folder of their own and pick "
                   "that.");
-    // Copied into a folder inside the marked one (the kit copies only into a new one).
+    // Beside, copied into a folder inside the marked one (the kit copies only into a new one); inside, into the stage
+    // itself (an earlier run's is the kit's to clear, by its name).
     const std::string from_words = "Copied from " + src + " by the setup (the original was left as it was).\n";
-    if (const std::string why = stage(from_words); !why.empty()) return fail(why);
-    ready = tmp / "copy";
+    if (!inside) {
+      if (const std::string why = stage(from_words); !why.empty()) return fail(why);
+      ready = tmp / "copy";
+    }
     const rekit::CopyResult c = rekit::copy_folder(src, ready.string(), [&](uint64_t done, uint64_t total, const std::string& f) {
       return !progress || progress(total ? double(done) / double(total) : 0.0, f);
     }, kLeaveOut);
@@ -706,7 +717,8 @@ Installed install(const rekit::Found& found, const std::string& out_dir, const P
     fs::remove_all(tmp, ec);
     return fail("The copy has no BTECH.EXE this program knows: nothing was changed.");
   }
-  if (!rekit::swap_in_folder(ready.string(), dest.string(), kInstallMarker, ec)) {
+  if (!(inside ? rekit::put_in_folder(ready.string(), dest.string(), kInstallMarker, ec)
+              : rekit::swap_in_folder(ready.string(), dest.string(), kInstallMarker, ec))) {
     const std::string why = ec.message();
     fs::remove_all(tmp, ec);
     return fail("Could not put the game in " + dest.string() + " (" + why + "): nothing was changed.");

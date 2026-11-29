@@ -7,12 +7,16 @@
 // an entry climbing out of the archive left out. Prints names and counts only, never the game's bytes.
 //
 //     setup_test <work folder>
+#if !defined(_WIN32)
+#include <sys/stat.h>
+#endif
 #include "Setup/FileCheck.h"
 #include "Setup/ProgramRecord.h"
 #include "Setup/Setup.h"
 #include "Support/Sha256.h"
 
 #include <rekit/archive.h>
+#include <rekit/files.h>
 
 #include <chrono>
 #include <cstdio>
@@ -517,15 +521,18 @@ void with_game(const fs::path& work, const char* game_env, const char* ref_env, 
     r = setup::install(f, kout.string());
     check(r.ok && !fs::exists(knew) && fs::exists(kout / setup::kInstallMarker) && !fs::exists(kout / "copy") && fs::exists(kout / "BTECH.EXE"),
           "after a killed copy, the next install succeeds");
-    // One an older version left, with no marker: refused, whole, and the message names it.
+    // One an older version left, with no marker: refused, whole, and the message names it. (Beside is only for an
+    // install folder that isn't there: one that is is filled inside, below.)
+    fs::remove_all(kout);
     write(knew / "BTECH.EXE", "half of it");
     r = setup::install(f, kout.string());
     check(!r.ok && r.error.find("The folder " + knew.string() + " is in the way") == 0 && read(knew / "BTECH.EXE") == "half of it" &&
-              fs::exists(kout / "BTECH.EXE"), "break: an unmarked leftover is refused, named and not touched");
+              !fs::exists(kout), "break: an unmarked leftover is refused, named and not touched");
     fs::remove_all(knew);
     fs::create_directories(knew);  // an empty one is made use of: there is nothing of the player's in it
     r = setup::install(f, kout.string());
     check(r.ok && !fs::exists(knew), "an empty leftover is no obstacle");
+    fs::remove_all(kout);
     write(knew, "a file");
     r = setup::install(f, kout.string());
     check(!r.ok && read(knew) == "a file", "break: a file in its place is refused and kept");
@@ -544,17 +551,45 @@ void with_game(const fs::path& work, const char* game_env, const char* ref_env, 
     check(!second.ok && !second.cancelled && second.error.find("Another setup is copying the game into " + lout.string()) == 0,
           "break: a second install into the same folder meanwhile is refused");
     check(!fs::exists(file) && fs::exists(lout / "BTECH.EXE"), "the lock's file is gone after");
-    write(file, "");
+    // With the install folder there, its lock is inside it (rekit::fill_lock): nothing is written beside it.
+    const fs::path inner = lout / rekit::kFillLock;
+    check(fs::path(rekit::fill_lock(lout.string())) == inner, "with the folder there, the lock is inside it");
+    write(inner, "");
     r = setup::install(f, lout.string());
-    check(r.ok && !fs::exists(file), "an empty lock file nobody holds (a killed run's) stops nothing");
-    write(file, "the player's");
+    check(r.ok && !fs::exists(inner) && !fs::exists(file), "an empty lock file nobody holds (a killed run's) stops nothing");
+    write(inner, "the player's");
     r = setup::install(f, lout.string());
-    check(!r.ok && r.error.find("The file " + file.string() + " is in the way") == 0 && read(file) == "the player's",
+    check(!r.ok && r.error.find("The file " + inner.string() + " is in the way") == 0 && read(inner) == "the player's",
           "break: a file with something in it at the lock's name is refused, named and not touched");
-    fs::remove(file);
+    fs::remove(inner);
     r = setup::install(f, lout.string(), [](double, const std::string&) { return false; });
-    check(r.cancelled && !fs::exists(file), "a cancelled install leaves no lock file");
+    check(r.cancelled && !fs::exists(inner) && !fs::exists(file), "a cancelled install leaves no lock file");
   }
+
+#if !defined(_WIN32)
+  // An install folder that is there, in a folder the setup can't write (an all-users Setup's {app}, where only
+  // install\ is the player's to change): filled inside it, the folder itself kept, nothing written beside it.
+  {
+    const fs::path app = work / "allusers", aout = app / "install";
+    fs::create_directories(aout);
+    fs::permissions(app, fs::perms::owner_read | fs::perms::owner_exec | fs::perms::group_read | fs::perms::group_exec |
+                             fs::perms::others_read | fs::perms::others_exec);
+    struct stat before {}, after {};
+    ::stat(aout.c_str(), &before);
+    r = setup::install(f, aout.string());
+    ::stat(aout.c_str(), &after);
+    const auto beside = [&] { return std::distance(fs::directory_iterator(app), fs::directory_iterator()); };
+    check(r.ok && fs::exists(aout / "BTECH.EXE") && fs::exists(aout / setup::kInstallMarker), "set up inside a Setup's install folder");
+    check(before.st_ino == after.st_ino && beside() == 1, "the install folder itself is kept, and nothing is written beside it");
+    check(!fs::exists(aout / rekit::kFillStage) && !fs::exists(aout / rekit::kFillOld) && !fs::exists(aout / rekit::kFillMark) &&
+              !fs::exists(aout / rekit::kFillLock), "none of the put-in-place's own names are left");
+    r = setup::install(f, aout.string());
+    ::stat(aout.c_str(), &after);
+    check(r.ok && before.st_ino == after.st_ino && beside() == 1 && fs::exists(aout / "BTECH.EXE"),
+          "an older copy of ours there is replaced inside the same folder");
+    fs::permissions(app, fs::perms::owner_all);
+  }
+#endif
 
   // Incomplete without MW_MAIN.EXE until the story is imported.
   fs::remove(rekit::any_case_path(out.string(), "MW_MAIN.EXE"));
