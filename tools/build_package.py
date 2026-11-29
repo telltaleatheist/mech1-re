@@ -116,7 +116,9 @@ def check_found_first_run(executable, game, timeout=FIRST_RUN_SECONDS, release=F
     """A first start with a copy already on this computer and no click: the setup's own first-start search finds it and
     sets it up at once ("start: a copy found at"), with no confirm, and the game imports the story and reaches its
     first input wait. The copy is in a stand-in home's MechWarrior folder (HOME); on Windows, whose search has no home
-    folder, beside a copy of the program's folder. (mw1r 1.1.2 and before searched first themselves and showed the find
+    folder, beside a copy of the program's folder. There the game's own look beside its folder finds the copy before the
+    setup's search runs (no "start:" line): the copy is then the one the install's record (kInstallMarker) names, and
+    the setup must not have said it found none. (mw1r 1.1.2 and before searched first themselves and showed the find
     with INSTALL to press.) It is set up in the player's folder's install/, or with `release` (a release's program in a
     folder holding only its package: package_place) in the game's folder's install/, which is then marked this game's,
     and nothing is set up in the player's folder."""
@@ -178,16 +180,29 @@ def check_found_first_run(executable, game, timeout=FIRST_RUN_SECONDS, release=F
             raise RuntimeError(f"Packaged first run with a copy found: {program} is in no folder of its package's own")
         where = place / "install" if release else saves / "install"
         set_up = (where / "BTECH.EXE").is_file()
+        named = copied_from(where)
+        if sys.platform == "win32" and not at and "setup: start: no copy found" not in said:
+            found_it = named is not None and same_path(named, copy)
         marked = not release or marked_game_folder(place)
         player_left = not release or not (saves / "install").exists()
         if not reached or not found_it or confirm or not set_up or not marked or not player_left:
             raise RuntimeError(f"Packaged first run with a copy found: reached the game {reached}, found line "
-                               f"{at[0] if at else None}, confirm shown {confirm}, set up in {where} {set_up}, "
+                               f"{at[0] if at else None}, the install's record names {named}, confirm shown {confirm}, set up in {where} {set_up}, "
                                f"the game's folder marked {marked}, nothing in the player's install/ {player_left}:\n" +
                                "\n".join(said.splitlines()[-15:]))
     print("First run from the package with a copy on this computer: found and set up at once (no confirm)" +
           (", in the game's folder's install/, the folder marked this game's, nothing in the player's folder's" if release
            else "") + ", story imported, the game reached its first input wait")
+
+
+def copied_from(install):
+    """The copy the install's record (kInstallMarker, "Copied from <folder> by the setup") names, or None."""
+    try:
+        text = (Path(install) / INSTALL_MARKER).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    match = re.match(r"Copied from (.+?)[\\/]? by the setup", text)
+    return Path(match.group(1)) if match else None
 
 
 def check_served_setup(executable, game):
@@ -221,6 +236,7 @@ def check_own_signature(executable, architecture=None):
 
 
 STRANGER = "not-the-package.txt"
+INSTALL_MARKER = "mechwarrior-install.txt"  # src/Setup/Setup.h kInstallMarker
 GAME_FOLDER_MARK = "rebuild-game-folder.txt"  # the kit's rekit::kGameFolderMark
 FOLDER_KEY = "mw1r"  # setup::kFolderKey
 
