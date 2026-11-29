@@ -14,6 +14,7 @@ input wait (the debug control's status.json) before it is stopped. --smoke
 runs the same checks on a package already extracted.
 """
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -111,12 +112,14 @@ def check_first_run(executable, game, timeout=FIRST_RUN_SECONDS):
     print(f"First run from the package: story imported, the game reached its first input wait")
 
 
-def check_found_first_run(executable, game, timeout=FIRST_RUN_SECONDS):
+def check_found_first_run(executable, game, timeout=FIRST_RUN_SECONDS, release=False):
     """A first start with a copy already on this computer and no click: the setup's own first-start search finds it and
     sets it up at once ("start: a copy found at"), with no confirm, and the game imports the story and reaches its
     first input wait. The copy is in a stand-in home's MechWarrior folder (HOME); on Windows, whose search has no home
     folder, beside a copy of the program's folder. (mw1r 1.1.2 and before searched first themselves and showed the find
-    with INSTALL to press.)"""
+    with INSTALL to press.) It is set up in the player's folder's install/, or with `release` (a release's program in a
+    folder holding only its package: package_place) in the game's folder's install/, which is then marked this game's,
+    and nothing is set up in the player's folder."""
     with tempfile.TemporaryDirectory(prefix="mw1-found-") as scratch:
         scratch = Path(scratch)
         saves, control, home = scratch / "saves", scratch / "control", scratch / "home"
@@ -170,13 +173,21 @@ def check_found_first_run(executable, game, timeout=FIRST_RUN_SECONDS):
         at = [line[len(prefix):].strip() for line in said.splitlines() if line.startswith(prefix)]
         found_it = bool(at) and Path(at[0]).resolve() == copy.resolve()
         confirm = "setup: screen confirm" in said
-        set_up = (saves / "install" / "BTECH.EXE").is_file()
-        if not reached or not found_it or confirm or not set_up:
+        place = package_place(program) if release else None
+        if release and place is None:
+            raise RuntimeError(f"Packaged first run with a copy found: {program} is in no folder of its package's own")
+        where = place / "install" if release else saves / "install"
+        set_up = (where / "BTECH.EXE").is_file()
+        marked = not release or marked_game_folder(place)
+        player_left = not release or not (saves / "install").exists()
+        if not reached or not found_it or confirm or not set_up or not marked or not player_left:
             raise RuntimeError(f"Packaged first run with a copy found: reached the game {reached}, found line "
-                               f"{at[0] if at else None}, confirm shown {confirm}, set up {set_up}:\n" +
+                               f"{at[0] if at else None}, confirm shown {confirm}, set up in {where} {set_up}, "
+                               f"the game's folder marked {marked}, nothing in the player's install/ {player_left}:\n" +
                                "\n".join(said.splitlines()[-15:]))
-    print("First run from the package with a copy on this computer: found and set up at once (no confirm), story "
-          "imported, the game reached its first input wait")
+    print("First run from the package with a copy on this computer: found and set up at once (no confirm)" +
+          (", in the game's folder's install/, the folder marked this game's, nothing in the player's folder's" if release
+           else "") + ", story imported, the game reached its first input wait")
 
 
 def check_served_setup(executable, game):
@@ -209,18 +220,98 @@ def check_own_signature(executable, architecture=None):
         raise RuntimeError(f"The app's own program failed to start as signed: {result.returncode}\n{result.stderr[-2000:]}")
 
 
+STRANGER = "not-the-package.txt"
+GAME_FOLDER_MARK = "rebuild-game-folder.txt"  # the kit's rekit::kGameFolderMark
+FOLDER_KEY = "mw1r"  # setup::kFolderKey
+
+
+def release_program(executable):
+    """Whether `executable` is a release's program: it holds a release tag's stamp (check_stamp)."""
+    return re.search(rb"MW3-PROGRAM-VERSION:mw1r-v\d+\.\d+\.\d+\0", Path(executable).read_bytes()) is not None
+
+
+def package_place(executable):
+    """The folder a release's program takes for the game's own when it holds only the package (the kit's
+    game_location, its DESIGN.md "Where a game lives"): a Mac app's folder, or the program's folder when the package's
+    record is in it (a zip's, a tarball's, an unpacked AppImage's). None for any other program. The kit judges what the
+    folder holds; this names the folder the checks expect it to judge."""
+    app = background_app.app_of(executable)
+    if app is not None:
+        return Path(app).parent
+    folder = Path(executable).parent
+    return folder if (folder / FILES_RECORD).is_file() else None
+
+
+def marked_game_folder(folder):
+    """`folder` carries this game's mark (the kit's mark_game_folder)."""
+    mark = Path(folder) / GAME_FOLDER_MARK
+    return mark.is_file() and f"game={FOLDER_KEY}\n" in mark.read_text(encoding="utf-8", errors="replace")
+
+
+@contextlib.contextmanager
+def place_copy(executable, place, stranger):
+    """The program in a copy of its package's folder `place`, holding one file that isn't the package's when
+    `stranger`: a release's program there sees no game's folder and uses the player's folder's install/, as a test
+    build always does."""
+    with tempfile.TemporaryDirectory(prefix="mw1-place-") as scratch:
+        to = Path(scratch) / place.name
+        shutil.copytree(place, to, symlinks=True)
+        if stranger:
+            (to / STRANGER).write_text("Not one of the package's files.\n", encoding="utf-8")
+        yield to / Path(executable).relative_to(place)
+
+
+def same_path(a, b):
+    return os.path.normcase(os.path.realpath(str(a))) == os.path.normcase(os.path.realpath(str(b)))
+
+
+def check_release_place(executable, game):
+    """A release's program in a folder holding only its package (package_place) sets the game up in that folder's
+    install/, the game's folder: the served setup's --describe says it would go there and writes nothing, and a first
+    start with a copy on this computer sets it up there, marks the folder this game's and leaves the player's folder's
+    install/ alone (check_found_first_run, release)."""
+    place = package_place(executable)
+    with tempfile.TemporaryDirectory(prefix="mw1-release-") as scratch:
+        user = Path(scratch) / "user"
+        (Path(scratch) / "home").mkdir()
+        d = served_setup.ask(executable, ["--describe"], served_setup.asking_env(os.environ, user))
+        into = d.last.get("into", "")
+        if not (d.clean() and d.code == 0 and into and same_path(into, place / "install")):
+            raise RuntimeError(f"A release in its package's folder: --describe would set the game up in {into!r}, "
+                               f"wanted {place / 'install'} ({d})")
+        if user.exists() or (place / "install").exists():
+            raise RuntimeError("A release in its package's folder: --describe wrote something")
+    print("Served setup of a release in its package's folder: it would set the game up in that folder's install/")
+    if game:
+        check_found_first_run(executable, game, release=True)
+
+
 def smoke(executable, game, architecture=None):
     """The checks on a package's program. A Mac app's runs are its background copy's (background_app.py): the app itself
     would come up in the foreground. Its own program starts once, with --status (check_own_signature). `architecture`:
-    one half of a Mac app's program."""
+    one half of a Mac app's program. A release's program in a folder holding only its package uses that folder for the
+    game's files: the checks of the player's folder run from a copy of the folder holding one more file, and
+    check_release_place on an untouched copy."""
     if sys.platform == "darwin" and background_app.app_of(executable) is not None:
         check_own_signature(executable, architecture)
     with background_app.runnable(executable, architecture) as program:
         check_usage(program)
-        check_served_setup(program, game)
-        if game:
-            check_first_run(program, game)
-            check_found_first_run(program, game)
+        place = package_place(program) if release_program(program) else None
+
+        def player_folder_checks(program):
+            check_served_setup(program, game)
+            if game:
+                check_first_run(program, game)
+                check_found_first_run(program, game)
+
+        if place is None:
+            player_folder_checks(program)
+            return
+        with place_copy(program, place, stranger=True) as elsewhere:
+            print("A release: the checks of the player's folder run beside a file that isn't the package's")
+            player_folder_checks(elsewhere)
+        with place_copy(program, place, stranger=False) as untouched:
+            check_release_place(untouched, game)
 
 
 # re-setup-kit's Mac signing (its README, Mac signing): a Developer ID, the hardened runtime and
