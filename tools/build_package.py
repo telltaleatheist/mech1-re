@@ -222,14 +222,32 @@ def check_served_setup(executable, game):
         print("  skipped: " + what)
 
 
+def cdhash(bundle):
+    """The code directory hash codesign reports for a signed bundle or binary."""
+    said = subprocess.run(["codesign", "-dvvv", str(bundle)], capture_output=True, text=True).stderr
+    found = re.search(r"(?m)^CDHash=([0-9a-f]+)$", said)
+    return found.group(1) if found else None
+
+
 def check_own_signature(executable, architecture=None):
     """A Mac app's own program, as signed, loads its libraries and answers --status, hidden. A release's signature has
-    the hardened runtime, which the background copy can't keep (background_app.py), so this is the one start of the app
-    itself. --status opens no window, so the run is no foreground app."""
+    the hardened runtime, which the background copy can't keep (background_app.py), so this starts the app as signed:
+    an unlaunched ditto copy of it, with the same code directory hash. The built app itself is never started: once its
+    code is notarized, macOS protects a launched bundle and the staple that follows can't be written (Error 73).
+    --status opens no window, so the run is no foreground app."""
+    app = background_app.app_of(executable)
     with tempfile.TemporaryDirectory(prefix="mw1-own-signature-") as scratch:
-        env = {**os.environ, "HOME": scratch, "MECHWARRIOR_SAVE_DIRECTORY": scratch, "MW1O_HIDDEN": "1",
+        copy = Path(scratch) / "app" / app.name
+        copy.parent.mkdir()
+        subprocess.run(["ditto", str(app), str(copy)], check=True)
+        if cdhash(copy) is None or cdhash(copy) != cdhash(app):
+            raise RuntimeError(f"The app's copy for its own start isn't signed as the app is: {cdhash(copy)} vs {cdhash(app)}")
+        home = Path(scratch) / "home"
+        home.mkdir()
+        env = {**os.environ, "HOME": str(home), "MECHWARRIOR_SAVE_DIRECTORY": str(home), "MW1O_HIDDEN": "1",
                "SDL_MAC_BACKGROUND_APP": "1", "SDL_VIDEO_DRIVER": "dummy", "SDL_AUDIO_DRIVER": "dummy", "RE_KIT_TEST": "1"}
-        args = (["arch", f"-{architecture}"] if architecture else []) + [str(executable), "--status"]
+        program = copy / Path(executable).relative_to(app)
+        args = (["arch", f"-{architecture}"] if architecture else []) + [str(program), "--status"]
         result = subprocess.run(args, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
     if result.returncode != 0:
         raise RuntimeError(f"The app's own program failed to start as signed: {result.returncode}\n{result.stderr[-2000:]}")

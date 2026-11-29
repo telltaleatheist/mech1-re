@@ -493,14 +493,21 @@ class BackgroundAppTests(unittest.TestCase):
             subprocess.run(["codesign", "--verify", "--deep", "--strict", str(copy)], check=True)
 
     @unittest.skipIf(sys.platform != "darwin", "A Mac's apps and signatures")
-    def test_the_smoke_starts_the_apps_own_program_once_with_status(self):
+    def test_the_smoke_starts_an_unlaunched_copy_of_the_apps_own_program_once_with_status(self):
+        # The built app is never started: once notarized, a launched bundle can't be stapled (Error 73).
         with tempfile.TemporaryDirectory() as directory:
             log = Path(directory) / "started.txt"
             app = self.app(directory, f'#!/bin/sh\necho "$0 $*" >> "{log}"\nexit 0\n'.encode())
             with patch.multiple(build_package, check_usage=DEFAULT, check_served_setup=DEFAULT, check_first_run=DEFAULT,
                                 check_found_first_run=DEFAULT):
                 build_package.smoke(app / "Contents/MacOS/mw1r", Path(directory))
-            self.assertEqual(log.read_text().splitlines(), [f"{app}/Contents/MacOS/mw1r --status"])
+            started = log.read_text().splitlines()
+            self.assertEqual(len(started), 1)
+            program, _, args = started[0].rpartition(" ")
+            self.assertEqual(args, "--status")
+            self.assertTrue(program.endswith(f"/{app.name}/Contents/MacOS/mw1r"))
+            self.assertNotEqual(Path(program).parents[2], app)
+            self.assertIn("mw1-own-signature-", program)
 
     @unittest.skipIf(sys.platform != "darwin", "A Mac's apps and signatures")
     def test_an_app_with_a_broken_signature_is_not_run(self):
