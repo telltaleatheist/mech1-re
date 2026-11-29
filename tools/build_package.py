@@ -248,17 +248,27 @@ def marked_game_folder(folder):
     return mark.is_file() and f"game={FOLDER_KEY}\n" in mark.read_text(encoding="utf-8", errors="replace")
 
 
+def place_root(place):
+    """What a copy of the package's folder `place` must hold for its program to start: the whole AppDir when `place` is
+    an unpacked AppImage's usr/bin (its libraries are in usr/lib), else `place` itself."""
+    appdir = place.parent.parent
+    if place.name == "bin" and place.parent.name == "usr" and os.path.lexists(appdir / "AppRun"):
+        return appdir
+    return place
+
+
 @contextlib.contextmanager
 def place_copy(executable, place, stranger):
-    """The program in a copy of its package's folder `place`, holding one file that isn't the package's when
-    `stranger`: a release's program there sees no game's folder and uses the player's folder's install/, as a test
-    build always does."""
+    """The program in a copy of its package's folder `place` (place_root), `place` holding one file that isn't the
+    package's when `stranger`: a release's program there sees no game's folder and uses the player's folder's install/,
+    as a test build always does."""
+    root = place_root(place)
     with tempfile.TemporaryDirectory(prefix="mw1-place-") as scratch:
-        to = Path(scratch) / place.name
-        shutil.copytree(place, to, symlinks=True)
+        to = Path(scratch) / root.name
+        shutil.copytree(root, to, symlinks=True)
         if stranger:
-            (to / STRANGER).write_text("Not one of the package's files.\n", encoding="utf-8")
-        yield to / Path(executable).relative_to(place)
+            (to / place.relative_to(root) / STRANGER).write_text("Not one of the package's files.\n", encoding="utf-8")
+        yield to / Path(executable).relative_to(root)
 
 
 def same_path(a, b):
