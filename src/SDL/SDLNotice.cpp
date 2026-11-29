@@ -1,6 +1,7 @@
 #include "SDLNotice.h"
 #include "SDLBackend.h"
 #include "mechwarrior/problem.h"
+#include "Support/LogStreams.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <filesystem>
@@ -110,13 +111,8 @@ void MwSdlOpenLog(const std::string &path,bool always)
     /* A first start's save directory isn't there yet. */
     std::error_code ignored;
     std::filesystem::create_directories(std::filesystem::path(path).parent_path(),ignored);
-    /* freopen closes a stream it can't open: see first that it can. This empties the log too. */
-    FILE *log=fopen(path.c_str(),"w");
-    if (!log) return;
-    fclose(log);
-    /* Both append: each has its own place in the file, and one that only writes would write over the other's lines. */
-    if (!freopen(path.c_str(),"a",stdout) || !freopen(path.c_str(),"a",stderr)) {}
-    setvbuf(stderr,NULL,_IONBF,0);
+    /* Every line kept, whoever writes it (src/Support/LogStreams.cpp). */
+    if (!mw1o::log_streams_to(path)) return;
     logPath=path;
 }
 const std::string &MwSdlLogPath(void) {return logPath;}

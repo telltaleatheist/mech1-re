@@ -119,9 +119,9 @@ def check_found_first_run(executable, game, timeout=FIRST_RUN_SECONDS, release=F
     """A first start with a copy already on this computer and no click: the setup's own first-start search finds it and
     sets it up at once ("start: a copy found at"), with no confirm, and the game imports the story and reaches its
     first input wait. The copy is in a stand-in home's MechWarrior folder (HOME); on Windows, whose search has no home
-    folder, beside a copy of the program's folder. There the game's own look beside its folder finds the copy before the
-    setup's search runs (no "start:" line): the copy is then the one the install's record (kInstallMarker) names, and
-    the setup must not have said it found none. (mw1r 1.1.2 and before searched first themselves and showed the find
+    folder, beside a copy of the program's folder. The search names it on every system ("start: a copy found at": on
+    Windows up to 1.2.0 a library's write to stderr's handle could write over that line in the log, now one appending
+    handle, src/Support/LogStreams.cpp). (mw1r 1.1.2 and before searched first themselves and showed the find
     with INSTALL to press.) It is set up in the player's folder's install/, or with `release` (a release's program in a
     folder holding only its package: package_place) in the game's folder's install/, which is then marked this game's,
     and nothing is set up in the player's folder."""
@@ -184,8 +184,6 @@ def check_found_first_run(executable, game, timeout=FIRST_RUN_SECONDS, release=F
         where = place / "install" if release else saves / "install"
         set_up = (where / "BTECH.EXE").is_file()
         named = copied_from(where)
-        if sys.platform == "win32" and not at and "setup: start: no copy found" not in said:
-            found_it = named is not None and same_path(named, copy)
         marked = not release or marked_game_folder(place)
         player_left = not release or not (saves / "install").exists()
         if not reached or not found_it or confirm or not set_up or not marked or not player_left:

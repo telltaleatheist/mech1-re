@@ -238,6 +238,10 @@ if(MECHWARRIOR_BUILD_TESTS)
     enable_testing()
     add_executable(json_test tests/json_test.cpp src/Support/Json.cpp)
     add_test(NAME json COMMAND json_test)
+    # The log keeps every line whoever writes it (src/Support/LogStreams.cpp); its file in the build folder.
+    add_executable(log_streams_test tests/log_streams_test.cpp src/Support/LogStreams.cpp)
+    target_include_directories(log_streams_test PRIVATE src)
+    add_test(NAME log_streams COMMAND log_streams_test "${CMAKE_CURRENT_BINARY_DIR}/log_streams_test.log")
     # The canvas (src/Video, G1): pages, palette codes' colours, present().
     add_executable(canvas_test tests/canvas_test.cpp)
     target_link_libraries(canvas_test PRIVATE mechwarrior_video)
@@ -424,7 +428,7 @@ if(MECHWARRIOR_BUILD_SDL)
     add_library(mechwarrior_sdl STATIC
         src/SDL/SDLBackend_Main.cpp src/SDL/SDLBackend_Input.cpp src/SDL/SDLBackend_Time.cpp
         src/SDL/SDLBackend_Config.cpp
-        src/SDL/SDLNotice.cpp
+        src/SDL/SDLNotice.cpp src/Support/LogStreams.cpp
         src/SDL/SDLBackend_DebugControl.cpp
         src/SDL/SDLBackend_Pilot.cpp src/Support/SupportPilot.cpp src/Support/SupportPilotObservation.cpp
         src/SDL/SDLBackend_Video.cpp src/SDL/SDLPicture.cpp src/SDL/SDLBackend_CombatPlatform.cpp
