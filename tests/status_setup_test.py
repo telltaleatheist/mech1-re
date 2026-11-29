@@ -11,6 +11,7 @@ Prints names and counts only.
     status_setup_test.py --program build/mechwarrior --work build/status_setup_work
 """
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -142,6 +143,80 @@ def stamps(a, work, base):
     check(far in (shown["far \u00e9\u65e5"] or ""), "and the reason names the folder")
     if not a.tag:
         check(start("untagged", a.program, [absent], False) == (2, None), "break: a build that is no release records nothing")
+
+
+def game_folder(a, work, base, game):
+    """The game's folder L (rekit::game_location): a release in a package's own folder sets the original's files up in
+    L/install and marks L as this game's; in a folder that holds other files they go to the player's folder's install/
+    as before. The stamped program stands in for a release: a Mac app in a folder of its own, or a folder with its
+    package's list of files (rebuild-files.sha256)."""
+    def same(x, y):
+        try:
+            return os.path.samefile(x, y)
+        except OSError:
+            return False
+
+    def package(name, extra=None):
+        place = os.path.join(work, name)
+        if sys.platform == "darwin":
+            where = os.path.join(place, "MechWarrior 1 Rebuild.app", "Contents", "MacOS")
+            os.makedirs(where)
+            program = shutil.copy2(a.stamped, where)
+        else:
+            os.makedirs(place)
+            program = shutil.copy2(a.stamped, place)
+            for f in os.listdir(os.path.dirname(a.stamped)):
+                if f.lower().endswith(".dll"):
+                    shutil.copy2(os.path.join(os.path.dirname(a.stamped), f), place)
+            with open(os.path.join(place, "rebuild-files.sha256"), "w", newline="\n") as m:
+                for f in sorted(os.listdir(place)):
+                    if f != "rebuild-files.sha256":
+                        m.write("%s  %s\n" % (hashlib.sha256(open(os.path.join(place, f), "rb").read()).hexdigest(), f))
+        if extra:
+            open(os.path.join(place, extra), "w").write("the player's own\n")
+        return place, program
+
+    home = os.path.join(work, "gf-home")
+    os.makedirs(home)
+    env = dict(base, HOME=home, APPDATA=home, LOCALAPPDATA=home, XDG_DATA_HOME=os.path.join(home, "share"), CFFIXED_USER_HOME=home,
+               MECHWARRIOR_SETUP_PICK=game)
+    place, program = package("Game Place")
+    user = os.path.join(work, "gf-user")
+    p, _ = run(program, ["--setup"], dict(env, MECHWARRIOR_SAVE_DIRECTORY=user))
+    install = os.path.join(place, "install")
+    check(p.returncode == 0 and os.path.isfile(os.path.join(install, "BTECH.EXE")) and not os.path.exists(os.path.join(user, "install")),
+          "a release in its package's folder sets the files up in that folder's install/, not the player's (%d)" % p.returncode)
+    check("setup: the game's folder: %s (" % place in p.stderr, "and logs the game's folder and why")
+    mark = os.path.join(place, "rebuild-game-folder.txt")
+    check(os.path.isfile(mark) and "game=mw1r\n" in open(mark).read(), "the game's folder is marked as mw1r's")
+    ini = os.path.join(user, "MechWarrior.ini")
+    said = open(ini).read() if os.path.exists(ini) else ""
+    check(any(l.startswith("game_folder=") and same(l[len("game_folder="):].strip(), install) for l in said.splitlines()),
+          "MechWarrior.ini's game_folder names it")
+    p, _ = run(program, ["--status"], dict(env, MECHWARRIOR_SAVE_DIRECTORY=user))
+    st = json.loads(p.stdout.strip().splitlines()[-1]) if p.stdout.strip() else {}
+    where = st.get("files", {}).get("where", "")
+    check(st.get("files", {}).get("state") == "ready" and where and same(where, install), "--status: ready, where = L/install")
+    record = os.path.join(home, "Library", "Application Support") if sys.platform == "darwin" else \
+        home if sys.platform == "win32" else os.path.join(home, "share")
+    record = os.path.join(record, "BattleTech", "battletech-root.txt")
+    check(not os.path.exists(record), "break: a game's folder outside a BattleTech folder records no family folder")
+    family, program = package(os.path.join("Family", "BattleTech", "MechWarrior 1 Rebuild"))
+    p, _ = run(program, ["--setup"], dict(env, MECHWARRIOR_SAVE_DIRECTORY=os.path.join(work, "gf-family")))
+    said = open(record).read() if os.path.exists(record) else ""
+    check(p.returncode == 0 and os.path.isfile(os.path.join(family, "install", "BTECH.EXE")) and
+          any(l.startswith("root=") and same(l[5:].strip(), os.path.dirname(family)) for l in said.splitlines()),
+          "one inside a BattleTech folder records it as the family folder (%s)" % said.strip().replace("\n", "; "))
+    other, program = package("Other Place", extra="notes.txt")
+    user = os.path.join(work, "gf-other")
+    p, _ = run(program, ["--setup"], dict(env, MECHWARRIOR_SAVE_DIRECTORY=user))
+    check(p.returncode == 0 and os.path.isfile(os.path.join(user, "install", "BTECH.EXE")) and not os.path.exists(os.path.join(other, "install"))
+          and not os.path.exists(os.path.join(other, "rebuild-game-folder.txt")),
+          "break: a package's folder holding other files: the player's folder's install/, the folder neither filled nor marked (%d)" % p.returncode)
+    check("holds other files" in p.stderr, "and the log says why")
+    p, _ = run(a.program, ["--setup"], dict(env, MECHWARRIOR_SAVE_DIRECTORY=os.path.join(work, "gf-dev")))
+    check(p.returncode == 0 and os.path.isfile(os.path.join(work, "gf-dev", "install", "BTECH.EXE")),
+          "break: a build that is no release: the player's folder's install/ (%d)" % p.returncode)
 
 
 def main():
@@ -338,6 +413,8 @@ def main():
     print("served: %d parts skipped" % skipped)
 
     stamps(a, work, base)
+    if os.environ.get("MW1O_GAME"):
+        game_folder(a, work, base, os.environ["MW1O_GAME"])
 
     shutil.rmtree(work, ignore_errors=True)
     print("%s (%d failed)" % ("FAILED" if failures else "passed", failures))

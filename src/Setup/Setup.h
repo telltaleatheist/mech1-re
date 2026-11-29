@@ -122,11 +122,12 @@ Check check_install(const std::string& dir, bool imported);
 // names sorted); "" when none.
 std::string game_in(const std::string& dir, int depth = 2);
 
-// The install a start uses: `remembered` (MechWarrior.ini's game_folder) while it is still the game, then the
-// player's own default_install, then the search (hints(), each place looked into two levels down). `searched`
+// The install a start uses: `remembered` (MechWarrior.ini's game_folder) while it is still the game, then
+// `game_install` (the game's folder's install/, SDLSetup.cpp's game_install), then the player's own default_install,
+// then the search (hints(), each place looked into two levels down). `searched`
 // says the answer came from the search (offered, never taken unasked). "" when none.
 std::string find_install(const std::string& remembered, const std::string& user, const std::string& program_dir,
-                         bool* searched);
+                         bool* searched, const std::string& game_install = "");
 // A copy the search finds that is none of `not_these` (the one in use, the player's own), or "": choosing again.
 std::string find_other_install(const std::vector<std::string>& not_these, const std::string& user, const std::string& program_dir);
 

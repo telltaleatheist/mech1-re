@@ -19,6 +19,10 @@ int MwSetupPrintStatus(void);
  * setup this game answers", exit 2, and never starts the game or the screen.
  * MwSetupServe answers; `words` are the ask and what follows it. What it installs or copies is remembered as after the
  * setup screen. Returns the launcher contract's exit; wrong arguments get one line saying so and exit 2. */
+/* A Mac app run from directly in /Applications or ~/Applications: moved into its game folder in the family folder and
+ * started again from there (rekit::sdl::move_loose_mac_app_at_start); true when it was and this run should end. Never
+ * for the launcher's asks, --status or --help. */
+bool MwSetupMoveLooseMacApp(void);
 bool MwSetupServedAsk(int count, char **words);
 int MwSetupServe(int count,char **words);
 /* No player at this run: a hidden or scripted one (MW1O_HIDDEN, an offscreen

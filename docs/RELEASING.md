@@ -44,14 +44,25 @@ writes a `story/` folder into the save directory; from then on it plays from
 
 An installed copy is started with no arguments (a shortcut, a double-click).
 It plays from the `game_folder` line of the player's own `MechWarrior.ini`
-while that folder is still the game, else from the player's own copy
-(`install/` in the save directory). With neither, re-setup-kit's setup
+while that folder is still the game, else from the copy in the game's folder
+(`install/` beside the program: see below), else from the player's own copy
+(`install/` in the save directory). With none, re-setup-kit's setup
 screen opens first (`src/SDL/SDLSetup.cpp`, `src/Setup`), in the rebuild's
 theme (`data/setup`): FIND THE GAME looks on the computer, then asks; the
 player picks their copy of MechWarrior (its `BTECH.EXE` or `MW_MAIN.EXE`, its
 folder through one of its files, or the archive it came in, such as a .zip);
-"Use these game files?" copies it into `install/` in the save directory, or
+"Use these game files?" copies it into the game's folder's `install/`, or
 with CHANGE FOLDER into a folder of the game's own (marked `game=mw1r`). The
+game's folder is where a release's program is (re-setup-kit's
+`game_location`, its DESIGN.md "Where a game lives"): the Setup's folder, a
+zip's or tarball's folder holding only the package's files (its
+`rebuild-files.sha256`), an AppImage's folder in the BattleTech family folder,
+or the folder the dmg's app was put in alone. Once a copy is set up there the
+folder is marked `game=mw1r`, and the family folder is recorded when it
+already sits in one. A build that is no release, or a folder holding other
+files, uses `install/` in the save directory instead; the log says which and
+why. A Mac app started from directly in an Applications folder first moves
+into `<family folder>/MechWarrior 1 Rebuild/` and starts again from there. The
 original, folder or archive, is only read. A copy needs `MW_MAIN.EXE` until
 the story is imported. The log (`mechwarrior.log`) and F12 captures go beside
 the saves. With a game folder on the command line nothing changes. A hidden

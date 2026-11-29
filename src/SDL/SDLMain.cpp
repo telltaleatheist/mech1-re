@@ -105,6 +105,8 @@ int main(int argc,char **argv)
         if (argv[index][0]=='-' && argv[index][1]) unknown=argv[index];
     bool installed=argc==1 || setupOnly || thenPlay;
     if (help || setupOnly || setupWords) MwSdlPrepareNotices(false); /* Their answer is what they print. */
+    /* A Mac app run from directly in an Applications folder: moved into its game folder and started again there. */
+    if (!help && !setupWords && !unknown && !badData && MwSetupMoveLooseMacApp()) return 0;
     if (!help && !setupWords && !unknown) MwSetupSettleUserFolder();
     /* Not for a start that is refused its arguments: too many, or an unknown option. */
     if (!help && !unknown && (thenPlay || (argc<=3 && (argc==1 || argv[1][0]!='-')))) MwSetupRecordProgram();

@@ -420,13 +420,14 @@ std::string game_in(const std::string& dir, int depth) {
 }
 
 std::string find_install(const std::string& remembered, const std::string& user, const std::string& program_dir,
-                         bool* searched) {
+                         bool* searched, const std::string& game_install) {
   if (searched) *searched = false;
   const bool imported = story_imported(user);
   auto usable = [imported](const std::string& d) {
     return !d.empty() && check_install(d, imported).state != rekit::Status::kMissing;
   };
   if (usable(remembered)) return remembered;
+  if (usable(game_install)) return game_install;
   const std::string own = default_install(user);
   if (usable(own)) return own;
   for (const std::string& place : rekit::install_candidates(hints(), program_dir)) {
