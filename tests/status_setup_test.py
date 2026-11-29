@@ -369,6 +369,49 @@ def old_installs_in(a, work, base, twins):
           "break: a run that names its save folder only looks at no folder of the machine's")
 
 
+def copies_in_reach(program):
+    """The game copies the setup's search would find beside the program (rekit::install_candidates, find_install):
+    its folder and the one above, each and their folders looked into two levels down. A copy left there (another
+    work folder's) answers the screens in its place, so the run says where it is and stops. Only a real one counts:
+    the revisions given (MW1O_BTECH_1990, MW1O_BTECH_REFERENCE) by their SHA-256, else any BTECH.EXE of 100 KB or
+    more (the checks' stand-ins are a few bytes, and the program takes no revision it doesn't know)."""
+    known = set()
+    for k in ("MW1O_BTECH_1990", "MW1O_BTECH_REFERENCE"):
+        if os.environ.get(k) and os.path.isfile(os.environ[k]):
+            known.add(hashlib.sha256(open(os.environ[k], "rb").read()).hexdigest())
+
+    def real(path):
+        try:
+            if known:
+                return hashlib.sha256(open(path, "rb").read()).hexdigest() in known
+            return os.path.getsize(path) >= 100000
+        except OSError:
+            return False
+
+    found = []
+    for place in dict.fromkeys([os.path.dirname(os.path.abspath(program)), os.path.dirname(os.path.dirname(os.path.abspath(program)))]):
+        try:
+            subs = sorted(os.path.join(place, d) for d in os.listdir(place) if not d.startswith(".") and os.path.isdir(os.path.join(place, d)))
+        except OSError:
+            continue
+        for top in [place] + subs:
+            level = [top]
+            for depth in range(3):
+                nxt = []
+                for f in level:
+                    try:
+                        names = os.listdir(f)
+                    except OSError:
+                        continue
+                    if any(n.lower() == "btech.exe" and real(os.path.join(f, n)) for n in names):
+                        found.append(f)
+                        continue
+                    if depth < 2:
+                        nxt += sorted(os.path.join(f, n) for n in names if os.path.isdir(os.path.join(f, n)) and not os.path.islink(os.path.join(f, n)))
+                level = nxt
+    return sorted(set(found))
+
+
 def main():
     # What the program answers may hold any character, and a Windows log's code page doesn't.
     sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
@@ -386,6 +429,18 @@ def main():
               "REKIT_SETUP_FIND", "REKIT_SETUP_PICKER", "REKIT_SETUP_FILES_TO", "REKIT_SETUP_SHOT"):
         base.pop(k, None)
     base["MW1O_HIDDEN"] = "1"
+    # No run sees the machine's own folders: the player's folder, the family's settings and records, the shared
+    # originals all follow HOME (APPDATA, LOCALAPPDATA on Windows; CFFIXED_USER_HOME for the Mac's own lookups).
+    # Runs that want an empty home of their own still set theirs.
+    sandbox = os.path.join(work, "sandbox-home")
+    os.makedirs(os.path.join(sandbox, "share"))
+    base.update(HOME=sandbox, APPDATA=sandbox, LOCALAPPDATA=sandbox, XDG_DATA_HOME=os.path.join(sandbox, "share"),
+                CFFIXED_USER_HOME=sandbox)
+    near = copies_in_reach(a.program)
+    check(not near, "no copy of the game is in the search's reach of the program%s" %
+          ("" if not near else ": " + ", ".join(near) + " (move it away from the build's folder and its parent)"))
+    if near:
+        return 1
     base["SDL_VIDEO_DRIVER"] = "offscreen"
     base["SDL_AUDIO_DRIVER"] = "dummy"
 
