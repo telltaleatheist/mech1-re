@@ -265,6 +265,39 @@ def same_path(a, b):
     return os.path.normcase(os.path.realpath(str(a))) == os.path.normcase(os.path.realpath(str(b)))
 
 
+def setup_folder(executable):
+    """The program is in a Windows Setup's folder (its uninstaller beside it). The game's folder is then the one the
+    Setup's uninstall key names (the kit's game_location), which no copy of the folder carries."""
+    return (Path(executable).parent / "unins000.exe").is_file()
+
+
+def nothing_set_up(install):
+    """No game files in `install`: it isn't there, or it is empty, as the Windows Setup makes it beside the program
+    (installer.iss [Dirs]) for the game to fill."""
+    return not install.exists() or (install.is_dir() and not any(install.iterdir()))
+
+
+def check_setup_place(executable):
+    """A release installed by its Setup sets the game up in the Setup's folder's install/: the served setup's --describe,
+    asked of the installed program where it is, says it would go there and writes nothing. The Setup's own empty
+    install/ stays empty. (A first start with a copy found isn't run here: Windows' search finds a copy beside a copy of
+    the program's folder, and a copy of a Setup's folder is no Setup's install.)"""
+    install = Path(executable).parent / "install"
+    if not nothing_set_up(install):
+        raise RuntimeError(f"A release installed by its Setup: {install} already holds files")
+    with tempfile.TemporaryDirectory(prefix="mw1-setup-place-") as scratch:
+        user = Path(scratch) / "user"
+        (Path(scratch) / "home").mkdir()
+        d = served_setup.ask(executable, ["--describe"], served_setup.asking_env(os.environ, user))
+        into = d.last.get("into", "")
+        if not (d.clean() and d.code == 0 and into and same_path(into, install)):
+            raise RuntimeError(f"A release installed by its Setup: --describe would set the game up in {into!r}, "
+                               f"wanted {install} ({d})")
+        if user.exists() or not nothing_set_up(install):
+            raise RuntimeError("A release installed by its Setup: --describe wrote something")
+    print("Served setup of a release installed by its Setup: it would set the game up in the Setup's folder's install/")
+
+
 def check_release_place(executable, game):
     """A release's program in a folder holding only its package (package_place) sets the game up in that folder's
     install/, the game's folder: the served setup's --describe says it would go there and writes nothing, and a first
@@ -279,7 +312,7 @@ def check_release_place(executable, game):
         if not (d.clean() and d.code == 0 and into and same_path(into, place / "install")):
             raise RuntimeError(f"A release in its package's folder: --describe would set the game up in {into!r}, "
                                f"wanted {place / 'install'} ({d})")
-        if user.exists() or (place / "install").exists():
+        if user.exists() or not nothing_set_up(place / "install"):
             raise RuntimeError("A release in its package's folder: --describe wrote something")
     print("Served setup of a release in its package's folder: it would set the game up in that folder's install/")
     if game:
@@ -310,6 +343,9 @@ def smoke(executable, game, architecture=None):
         with place_copy(program, place, stranger=True) as elsewhere:
             print("A release: the checks of the player's folder run beside a file that isn't the package's")
             player_folder_checks(elsewhere)
+        if setup_folder(program):
+            check_setup_place(program)
+            return
         with place_copy(program, place, stranger=False) as untouched:
             check_release_place(untouched, game)
 
