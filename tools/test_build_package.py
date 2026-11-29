@@ -840,5 +840,55 @@ class CodePageTests(unittest.TestCase):
                 build_package.check_utf8_code_pages(folder)
 
 
+class KnownFilesTests(unittest.TestCase):
+    """The 1.0.0-1.0.2 Setups' known-files table (tools/package/known_files.py, 2026-11-29)."""
+
+    @staticmethod
+    def tool():
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "package"))
+        try:
+            import known_files
+        finally:
+            sys.path.pop(0)
+        return known_files
+
+    def test_every_sum_a_name_shipped_with_from_the_zips(self):
+        import zipfile
+        known_files = self.tool()
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            for version, program in (("1.0.0", b"one"), ("1.0.1", b"two")):
+                with zipfile.ZipFile(d / f"MW1-Rebuild-mw1r-v{version}-win64.zip", "w") as z:
+                    z.writestr(f"MW1-Rebuild-mw1r-v{version}-win64/mw1r.exe", program)
+                    z.writestr(f"MW1-Rebuild-mw1r-v{version}-win64/data/ui/hub.json", b"hub")
+                    z.writestr(f"MW1-Rebuild-mw1r-v{version}-win64/data/", b"")
+            zips = sorted(d.glob("*.zip"))
+            out = d / "known-files.txt"
+            self.assertEqual(known_files.main([str(out)] + [str(z) for z in zips]), 0)
+            lines = [l for l in out.read_text(encoding="utf-8").splitlines() if not l.startswith("#")]
+            sha = lambda b: hashlib.sha256(b).hexdigest()
+            self.assertEqual(lines, [f"{sha(b'hub')}  data/ui/hub.json"] + sorted(
+                [f"{sha(b'one')}  mw1r.exe", f"{sha(b'two')}  mw1r.exe"], key=lambda l: (l[66:], l[:64])))
+            self.assertEqual(known_files.main(["--check", str(out)] + [str(z) for z in zips]), 0)
+            out.write_text(out.read_text(encoding="utf-8") + "0" * 64 + "  extra\n", encoding="utf-8")
+            self.assertEqual(known_files.main(["--check", str(out)] + [str(z) for z in zips]), 1)
+            for bad in ("Two-tops/x", "../x"):
+                with zipfile.ZipFile(d / "bad.zip", "w") as z:
+                    z.writestr("Top/mw1r.exe", b"x")
+                    z.writestr(bad if bad.startswith("Two") else "Top/" + bad, b"x")
+                with self.assertRaises(ValueError):
+                    known_files.table([d / "bad.zip"])
+
+    def test_the_committed_table(self):
+        text = (Path(__file__).resolve().parent / "package/known-files.txt").read_text(encoding="utf-8")
+        heads = re.findall(r"^# (MW1-Rebuild-mw1r-v[0-9.]+-win64\.zip) [0-9a-f]{64}$", text, re.M)
+        self.assertEqual(heads, [f"MW1-Rebuild-mw1r-v1.0.{n}-win64.zip" for n in range(3)])
+        pairs = [l for l in text.splitlines() if l and not l.startswith("#")]
+        self.assertTrue(pairs and all(re.fullmatch(r"[0-9a-f]{64}  [A-Za-z0-9._/-]+", l) for l in pairs))
+        self.assertEqual(len(pairs), len(set(pairs)))
+        self.assertFalse([l for l in pairs if ".." in l[66:] or l[66:].startswith(("/", "install/"))])
+        self.assertIn("mw1r.exe", {l[66:] for l in pairs})
+
+
 if __name__ == "__main__":
     unittest.main()

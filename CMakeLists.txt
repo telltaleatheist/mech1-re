@@ -422,9 +422,19 @@ if(MECHWARRIOR_BUILD_SDL)
         message(FATAL_ERROR "A release (${MECHWARRIOR_RELEASE_TAG}) has the release's AppId, not the stand-in ${MECHWARRIOR_SETUP_APPID}")
     endif()
     set_source_files_properties(src/SDL/SDLSetup.cpp PROPERTIES COMPILE_DEFINITIONS "MECHWARRIOR_SETUP_APPID=\"${MECHWARRIOR_SETUP_APPID}\"")
-    add_library(mechwarrior_setup STATIC src/Setup/Setup.cpp src/Setup/FileCheck.cpp src/Setup/GameFilesTable.cpp src/Setup/ProgramRecord.cpp)
-    target_include_directories(mechwarrior_setup PUBLIC src)
+    # The 1.0.0-1.0.2 Setups' known-files table (tools/package/known_files.py writes it), compiled in for the old-install
+    # clear (src/Setup/OldInstalls.cpp).
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tools/package/known-files.txt")
+    file(READ "${CMAKE_CURRENT_SOURCE_DIR}/tools/package/known-files.txt" MECHWARRIOR_KNOWN_FILES)
+    file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/Setup/KnownFiles.h" @ONLY
+         CONTENT "#pragma once\n// Generated from tools/package/known-files.txt.\ninline constexpr const char* kKnownFilesTable = R\"KF(@MECHWARRIOR_KNOWN_FILES@)KF\";\n")
+    add_library(mechwarrior_setup STATIC src/Setup/Setup.cpp src/Setup/FileCheck.cpp src/Setup/GameFilesTable.cpp src/Setup/ProgramRecord.cpp
+                src/Setup/OldInstalls.cpp)
+    target_include_directories(mechwarrior_setup PUBLIC src PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
     target_link_libraries(mechwarrior_setup PUBLIC rekit mechwarrior_original)
+    if(WIN32)
+        target_link_libraries(mechwarrior_setup PUBLIC shell32 ole32)  # SHGetKnownFolderPath, CoTaskMemFree
+    endif()
     add_library(mechwarrior_sdl STATIC
         src/SDL/SDLBackend_Main.cpp src/SDL/SDLBackend_Input.cpp src/SDL/SDLBackend_Time.cpp
         src/SDL/SDLBackend_Config.cpp
@@ -463,6 +473,9 @@ if(MECHWARRIOR_BUILD_SDL)
         add_executable(setup_test tests/setup_test.cpp)
         target_link_libraries(setup_test PRIVATE mechwarrior_setup)
         add_test(NAME setup COMMAND setup_test "${CMAKE_CURRENT_BINARY_DIR}/setup_work")
+        add_executable(old_installs_test tests/old_installs_test.cpp)
+        target_link_libraries(old_installs_test PRIVATE mechwarrior_setup)
+        add_test(NAME old_installs COMMAND old_installs_test "${CMAKE_CURRENT_BINARY_DIR}/old_installs_work")
         # The catalog's download on the kit's screen, from a local catalog signed by the kit's test key (no network).
         add_executable(setup_download_test tests/setup_download_test.cpp src/SDL/SDLSetup.cpp src/Setup/BuildTag.cpp)
         target_link_libraries(setup_download_test PRIVATE mechwarrior_sdl mechwarrior_setup)
@@ -513,7 +526,7 @@ if(MECHWARRIOR_BUILD_SDL)
         # The icon Explorer, the taskbar and the installer's shortcuts show.
         target_sources(mechwarrior PRIVATE tools/package/mechwarrior.rc)
         # Paths are UTF-8 on Windows too.
-        foreach(program mechwarrior mechwarrior_stamped setup_test setup_download_test notice_probe)
+        foreach(program mechwarrior mechwarrior_stamped setup_test old_installs_test setup_download_test notice_probe)
             if(MSVC AND TARGET ${program})
                 target_sources(${program} PRIVATE tools/package/mechwarrior.manifest)
             endif()

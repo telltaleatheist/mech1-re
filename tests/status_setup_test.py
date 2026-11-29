@@ -334,6 +334,41 @@ def found_first_run(a, work, base, game):
           "break: the chosen folder gone: the find is offered (the confirm), nothing set up unasked")
 
 
+# An earlier Setup's folder no uninstaller points to (src/Setup/OldInstalls.h): a plain start that plays clears a twin
+# of one, named by MECHWARRIOR_OLD_INSTALL_FOLDERS, before it looks for the game; a run naming only its save folder
+# looks at none. No game is needed: the hidden start ends at the setup it can't show. The twins are outside the
+# program's folder (the work folder is in the build's, which the kit never clears as an earlier one).
+def old_installs(a, work, base):
+    with tempfile.TemporaryDirectory(prefix="mw1r-old-installs-") as twins:
+        old_installs_in(a, work, base, twins)
+
+
+def old_installs_in(a, work, base, twins):
+    def twin(name):
+        folder = os.path.join(twins, name, "MechWarrior 1 Rebuild")
+        os.makedirs(os.path.join(folder, "data"))
+        files = {"mw1r.exe": b"an earlier program", os.path.join("data", "hub.json"): b"{}"}
+        for f, data in files.items():
+            open(os.path.join(folder, f), "wb").write(data)
+        open(os.path.join(folder, "unins000.dat"), "wb").write(b"inno")
+        open(os.path.join(folder, "rebuild-files.sha256"), "w", newline="\n").write(
+            "".join("%s  %s\n" % (hashlib.sha256(d).hexdigest(), f.replace(os.sep, "/")) for f, d in files.items()))
+        return folder
+
+    folder = twin("named")
+    env = dict(base, MECHWARRIOR_SAVE_DIRECTORY=os.path.join(work, "user-old"), MECHWARRIOR_OLD_INSTALL_FOLDERS=folder)
+    out = start(a.program, [], env)
+    said = [l for l in out if l.startswith("setup: The earlier MechWarrior 1 Rebuild folder ")]
+    check(not os.path.exists(folder) and len(said) == 1 and said[0].endswith(" was removed."),
+          "a start that plays removes an earlier Setup's folder (%s)" % (said[0][7:] if said else "not said"))
+    if not said:
+        print("\n".join("     " + l for l in out[-12:]))
+    left = twin("unnamed")
+    out = start(a.program, [], dict(env, MECHWARRIOR_OLD_INSTALL_FOLDERS=""))
+    check(os.path.exists(os.path.join(left, "mw1r.exe")) and not any("The earlier" in l for l in out),
+          "break: a run that names its save folder only looks at no folder of the machine's")
+
+
 def main():
     # What the program answers may hold any character, and a Windows log's code page doesn't.
     sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
@@ -413,6 +448,8 @@ def main():
     check(p.returncode == 1 and said and not any(kit_words in l for l in out), "an unknown BTECH.EXE is named on the screen")
     p, _ = run(a.program, ["--setup"], dict(env, MECHWARRIOR_SETUP_PICK=fake))
     check(p.returncode == 2 and "a revision this program doesn't know" in p.stdout, "a scripted pick of it says so too")
+
+    old_installs(a, work, base)
 
     # The file check, on a copy with nothing but the two programs of the game: said, and the player goes on.
     game = os.environ.get("MW1O_GAME")

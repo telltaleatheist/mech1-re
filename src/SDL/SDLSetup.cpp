@@ -3,6 +3,7 @@
 #include "SDLMenu.h"
 #include "SDLNotice.h"
 #include "Setup/FileCheck.h"
+#include "Setup/OldInstalls.h"
 #include "Setup/ProgramRecord.h"
 #include "Setup/Setup.h"
 #include "Setup/SourceFiles1989.h"
@@ -13,6 +14,7 @@
 #include <rekit/files.h>
 #include <rekit/game_folder.h>
 #include <rekit/game_location.h>
+#include <rekit/old_install.h>
 #include <rekit/sdl/game_menu.h>
 #include <rekit/sdl/pickers.h>
 #include <rekit/sdl/setup_screen.h>
@@ -437,6 +439,38 @@ std::string move_old_install(const std::string& user, const std::string& remembe
   return to;
 }
 
+// The start's words for the corner (rekit::sdl::MenuHooks::start_note): an earlier Setup's folder cleared or left.
+std::string& start_note() {
+  static std::string note;
+  return note;
+}
+
+// Earlier Setups' folders no uninstaller points to (re-setup-kit's old_install.h): cleared of the files a Setup put there,
+// once, at a start that plays, after the player's folder and the game files settled (MwSetupSettleUserFolder,
+// move_old_install), so their install/ and saves have been taken first. Not in a run that names its own save folder
+// (MECHWARRIOR_SAVE_DIRECTORY: a test's or a sandbox's, never the machine's folders), unless it names the folders to
+// look at too (MECHWARRIOR_OLD_INSTALL_FOLDERS, ';' between them: checks' twins).
+void clear_old_installs(const std::string& user) {
+  static bool done = false;
+  if (done) return;
+  done = true;
+  std::vector<std::string> folders;
+  if (const char* list = std::getenv("MECHWARRIOR_OLD_INSTALL_FOLDERS"); list && *list) {
+    std::string all = list;
+    for (size_t at = 0; at <= all.size();) {
+      const size_t end = std::min(all.find(';', at), all.size());
+      if (end > at) folders.push_back(all.substr(at, end - at));
+      at = end + 1;
+    }
+  } else if (std::getenv("MECHWARRIOR_SAVE_DIRECTORY")) {
+    return;
+  }
+  const rekit::OldInstallGame g = setup::old_install_game("{" MECHWARRIOR_SETUP_APPID "}", user, folders);
+  const std::vector<rekit::OldInstall> results = rekit::clear_old_installs(g, program_dir());
+  for (const rekit::OldInstall& r : results) std::fprintf(stderr, "setup: %s\n", rekit::old_install_log(r, setup::kFolderName).c_str());
+  start_note() = rekit::old_install_note(user, results, setup::kFolderName);
+}
+
 // What the menu says and does for MW1 (SDLMenu.h), for the game folder in use.
 rekit::sdl::MenuHooks menu_hooks(const std::string& game) {
   namespace fs = std::filesystem;
@@ -453,6 +487,7 @@ rekit::sdl::MenuHooks menu_hooks(const std::string& game) {
   // The program's folder: on the Mac the app's Contents/Resources, where the package's record is (the signature
   // seals the rest); an AppImage's usr/bin.
   h.program_dir = program_dir();
+  h.start_note = start_note();
   h.leave_out = setup::leave_out();
   // A copy installed before the kit kept records: the program's own check of the files it knows.
   h.check_game_files = [game, imported] {
@@ -626,6 +661,7 @@ int MwSetupResolveGame(MwSetupMode mode, char* folder, size_t size) {
       std::fprintf(stderr, "setup: game_folder not updated: path too long (%s)\n", moved.c_str());
     }
   }
+  if (!setupOnly) clear_old_installs(user);
   std::string game;
   bool searched = false;
   const std::string found = setup::find_install(mwSdlGameFolder, user, program_dir(), &searched, game_install(user));
