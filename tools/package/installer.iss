@@ -548,7 +548,7 @@ var
 begin
   First := Rel;
   if Pos('\', First) > 0 then First := Copy(First, 1, Pos('\', First) - 1);
-  Result := CompareText(First, 'install') = 0;
+  Result := (CompareText(First, 'install') = 0);
 end;
 
 function SumOf(const Path: String): String;
