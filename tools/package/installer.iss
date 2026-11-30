@@ -531,13 +531,14 @@ begin
 #endif
 end;
 
-function IsOldInstall(const Dir: String): Boolean;
+// Proven: the folder this AppId's own registration named before this install (its Setup's, uninstaller or not).
+function IsOldInstall(const Dir: String; Proven: Boolean): Boolean;
 begin
   Result := DirExists(Dir) and not SameDir(Dir, ExpandConstant('{app}')) and
             not IsRegisteredAt(Dir, '{#UninstallName}') and
             not IsRegisteredAt(Dir, '{' + '{#ReleaseGuid}' + '}_is1') and
             not IsLinkOrJunction(Dir) and
-            (FileExists(AddBackslash(Dir) + 'unins000.dat') or FileExists(AddBackslash(Dir) + 'unins000.exe'));
+            (Proven or FileExists(AddBackslash(Dir) + 'unins000.dat') or FileExists(AddBackslash(Dir) + 'unins000.exe'));
 end;
 
 // install\: never followed (the player's copy of the game).
@@ -587,14 +588,14 @@ begin
   while (Length(Up) > Length(Dir)) and RemoveDir(Up) do Up := ExtractFileDir(Up);
 end;
 
-procedure ClearOldInstall(const Dir: String);
+procedure ClearOldInstall(const Dir: String; Proven: Boolean);
 var
   Text, Rel, Sum, Kept: String;
   Lines, Done: TStringList;
   I, Gone, Stayed, Refused: Integer;
   ByTable: Boolean;
 begin
-  if not IsOldInstall(Dir) then exit;
+  if not IsOldInstall(Dir, Proven) then exit;
   Gone := 0;
   Stayed := 0;
   Refused := 0;
@@ -678,9 +679,23 @@ begin
     Note('The earlier ' + GameFolder + ' folder ' + Dir + ' was cleared; what is left in it is yours and stayed.');
 end;
 
+// An earlier Setup's folder by OldParent (the real places, or a twin's stand-ins): the old default under a base, or
+// the family folder's under it.
+function IsOldPlace(const Dir: String): Boolean;
+var
+  K: Integer;
+  P: String;
+begin
+  Result := False;
+  if CompareText(ExtractFileName(RemoveBackslash(Dir)), OldDefault) <> 0 then exit;
+  for K := 0 to 2 do begin
+    case K of 0: P := OldParent('pf64'); 1: P := OldParent('pf32'); else P := OldParent('userpf'); end;
+    if (P <> '') and (SameDir(ExtractFileDir(RemoveBackslash(Dir)), P) or SameDir(ExtractFileDir(RemoveBackslash(Dir)), P + '\BattleTech')) then Result := True;
+  end;
+end;
+
 // The folders the Setups used (the program's start looks in the same ones, src/Setup/OldInstalls.h): the old
-// default under each base (1.0.0-1.1.2), and the family folder's since, in both scopes. The previous install's folder,
-// when it was one of these and this one went elsewhere, is among them (no longer registered by now).
+// default under each base (1.0.0-1.1.2), and the family folder's since, in both scopes.
 procedure ClearOldInstalls();
 var
   P: String;
@@ -689,8 +704,8 @@ begin
   for K := 0 to 2 do begin
     case K of 0: P := OldParent('pf64'); 1: P := OldParent('pf32'); else P := OldParent('userpf'); end;
     if P <> '' then begin
-      ClearOldInstall(P + '\' + OldDefault);
-      ClearOldInstall(P + '\BattleTech\' + OldDefault);
+      ClearOldInstall(P + '\' + OldDefault, False);
+      ClearOldInstall(P + '\BattleTech\' + OldDefault, False);
     end;
   end;
 end;
@@ -750,7 +765,9 @@ begin
   Root[3] := 'at=' + GetDateTimeString('yyyy-mm-dd', '-', ':');
   ForceDirectories(ExtractFileDir(FamilyRecord()));
   WriteUtf8(FamilyRecord(), Root);
-  // Earlier Setups' folders no uninstaller points to, an earlier default's copy now installed elsewhere among them.
+  // The previous install's folder, now installed elsewhere, when it is an earlier Setup's place (its registration is
+  // the proof, uninstaller or not); then every earlier Setup's folder no uninstaller points to.
+  if (PreviousAppDir() <> '') and IsOldPlace(PreviousAppDir()) then ClearOldInstall(RemoveBackslash(PreviousAppDir()), True);
   ClearOldInstalls();
 end;
 
