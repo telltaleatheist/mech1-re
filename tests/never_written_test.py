@@ -44,8 +44,12 @@ def changes(before, after):
 
 def start(port, user, timeout=120):
     """A plain start (no folder given): plays from game_folder, stopped once the log names the game files."""
+    # On a home of its own (status_setup's rule): the family's settings and records follow HOME, never the machine's.
+    home = os.path.join(os.path.dirname(user), "home")
+    os.makedirs(os.path.join(home, "share"), exist_ok=True)
     env = dict(os.environ, MECHWARRIOR_SAVE_DIRECTORY=user, MW1O_HIDDEN="1", SDL_VIDEO_DRIVER="dummy",
-               SDL_AUDIO_DRIVER="dummy", SDL_MAC_BACKGROUND_APP="1", RE_KIT_TEST="1")
+               SDL_AUDIO_DRIVER="dummy", SDL_MAC_BACKGROUND_APP="1", RE_KIT_TEST="1", HOME=home, APPDATA=home,
+               LOCALAPPDATA=home, XDG_DATA_HOME=os.path.join(home, "share"), CFFIXED_USER_HOME=home)
     env.pop("MECHWARRIOR_SETUP_PICK", None)
     log = os.path.join(user, "mechwarrior.log")
     printed = tempfile.TemporaryFile()
