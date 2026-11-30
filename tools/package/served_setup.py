@@ -328,7 +328,9 @@ def _checks(program, env, scratch, game=None):
         "install: its summary says it is set up, nothing missing (%s)" % a.last.get("summary")
     yield (install / "BTECH.EXE").is_file() and tree(copy) == before, "install: copied, the original left as it was"
     yield same(remembered(user), install), "install: remembered in MechWarrior.ini"
-    yield sorted(os.listdir(str(user))) == ["MechWarrior.ini", "install", "setup.log"], "install: nothing else left"
+    # rekit-first-setup.txt: the kit's note of a fresh setup, which the next start counts and takes (its docs/counts.md).
+    yield sorted(os.listdir(str(user))) == ["MechWarrior.ini", "install", "rekit-first-setup.txt", "setup.log"], \
+        "install: the kit's fresh-setup note, nothing else left (%s)" % sorted(os.listdir(str(user)))
     st = status("user")
     yield st["files"]["state"] == "ready" and same(st["files"]["where"], install) and st.get("setup") == 2, "install: --status is ready there"
     written = (user / "MechWarrior.ini").stat().st_mtime_ns
