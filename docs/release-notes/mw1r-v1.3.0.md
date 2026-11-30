@@ -3,18 +3,19 @@ macOS and Linux. It is built on [Elthial's MechWarrior SDL port](https://github.
 readable reconstruction of the original program, whose research and code it continues. It is not an emulator and not a
 patched copy. It is unofficial and free, and not affiliated with or endorsed by any holder of rights in the game.
 
-**1.3.0 tidies away old copies earlier Setups left behind, and the Setup keeps out of folders holding other files.** The game itself plays as in 1.0.2.
+**1.3.0 tidies away old copies earlier Setups left behind, and the Setup keeps out of folders holding other files.** The
+game itself plays as in 1.0.2.
 
 ## New in 1.3.0
 
-- **Windows: old copies an earlier Setup left behind are cleared.** A MechWarrior 1 Rebuild folder from an earlier Setup that no
-  uninstaller points to any more is tidied at the game's start and by the new Setup: only the files the Rebuild
+- **Windows: old copies an earlier Setup left behind are cleared.** A MechWarrior 1 Rebuild folder from an earlier Setup
+  that no uninstaller points to any more is tidied at the game's start and by the new Setup: only the files the Rebuild
   installed there, each checked against the record of what was installed, are removed. Anything else in it, your own
   files included, stays, and what stayed is said once in the menu's corner.
-- **The Setup won't install into a folder holding other files,** such as the original game's. It takes the folder
-  the game is installed in now, an empty or new one, or one already marked as this game's.
-- **Windows: the game's log keeps every line.** A message written straight to the error stream could write over
-  the lines before it.
+- **The Setup won't install into a folder holding other files,** such as the original game's. It takes the folder the
+  game is installed in now, an empty or new one, or one already marked as this game's.
+- **Windows: the game's log keeps every line.** A message written straight to the error stream could write over the
+  lines before it.
 - **The SETUP reminder shows at every start,** started from the launcher too, for a few seconds in the corner.
 - **Started from the launcher, the game shows UPDATE AVAILABLE in its corner when the launcher knows of a newer
   version,** and sends you back to the launcher to get it. Started on its own, it keeps its own update check.
@@ -62,9 +63,9 @@ Your saves and settings are in your personal folder, and no install, update or u
 on a Mac, `~/.local/share/BattleTech/MechWarrior 1 Rebuild` on Linux. An update from the menu over the game backs up
 your saves, the story and your settings first.
 
-- **Installed through the BattleTech launcher:** the launcher brings 1.2.0 itself, with its own update.
-- **1.1.0 and later:** take 1.2.0 from the menu over the game (Shift+Alt+F1, Cmd+Shift+F1 on a Mac, then UPDATES and
-  UPDATE NOW). It updates the copy where it is. The 1.1.0 Windows zip can't update itself: download 1.2.0 by hand once.
+- **Installed through the BattleTech launcher:** the launcher brings 1.3.0 itself, with its own update.
+- **1.1.0 and later:** take 1.3.0 from the menu over the game (Shift+Alt+F1, Cmd+Shift+F1 on a Mac, then UPDATES and
+  UPDATE NOW). It updates the copy where it is. The 1.1.0 Windows zip can't update itself: download 1.3.0 by hand once.
 - **Windows Setup, run by hand:** a copy in the old default folder, `%ProgramFiles%\MechWarrior 1 Rebuild`, is moved to
   `%ProgramFiles%\BattleTech\MechWarrior 1 Rebuild`, still for all users. A copy in a folder you picked stays there.
 - **If you unpacked an earlier version yourself and now use another copy, you can delete the old folder.** Your saves
@@ -75,16 +76,16 @@ your saves, the story and your settings first.
 
 ## Downloads
 
-- **Windows (64-bit):** `Mech1-Setup-v1.2.0.exe` installs it with a Start-menu shortcut. `Mech1-v1.2.0-win64.zip` is
+- **Windows (64-bit):** `Mech1-Setup-v1.3.0.exe` installs it with a Start-menu shortcut. `Mech1-v1.3.0-win64.zip` is
   the same program to unpack anywhere and run `mw1r.exe`. Neither is signed, so Windows may warn first: choose "More
   info", then "Run anyway".
-- **macOS 12 or later (Apple silicon and Intel):** `Mech1-v1.2.0-mac.dmg`. Open it and drag the MechWarrior 1 Rebuild
+- **macOS 12 or later (Apple silicon and Intel):** `Mech1-v1.3.0-mac.dmg`. Open it and drag the MechWarrior 1 Rebuild
   folder to Applications. The app is signed and notarized, so it opens like any other app.
 - **Linux (x86-64; needs glibc 2.38 or later and GCC 13's libstdc++; tested on Ubuntu 24.04):**
-  `Mech1-v1.2.0-x86_64.AppImage`: make it executable and run it. An AppImage needs FUSE's `fusermount`; on a system
-  without it, start it with `APPIMAGE_EXTRACT_AND_RUN=1` set. `Mech1-v1.2.0-linux-x86_64.tar.gz` is the same program
+  `Mech1-v1.3.0-x86_64.AppImage`: make it executable and run it. An AppImage needs FUSE's `fusermount`; on a system
+  without it, start it with `APPIMAGE_EXTRACT_AND_RUN=1` set. `Mech1-v1.3.0-linux-x86_64.tar.gz` is the same program
   to unpack and run as `./mw1r`.
-- **The old names** (`MW1-Rebuild-mw1r-v1.2.0-Setup.exe`, `-win64.zip`, `-mac.dmg`, `-x86_64.AppImage`,
+- **The old names** (`MW1-Rebuild-mw1r-v1.3.0-Setup.exe`, `-win64.zip`, `-mac.dmg`, `-x86_64.AppImage`,
   `-linux-x86_64.tar.gz`) are the same programs, for the updates of earlier copies. The old-name Mac image holds the
   app alone, as earlier versions' did.
 - **`SHA256SUMS`** lists every file's SHA-256.
