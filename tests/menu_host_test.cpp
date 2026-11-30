@@ -135,6 +135,24 @@ int main(int argc, char** argv) {
     check(text.str() == "game_folder=/games/mw1\n", "the player's file keeps the game folder alone");
     check(mwSdlCombatSpeed == packaged, "the packaged combat speed is back in play");
   }
+  // The counts turned off stay off through RESET SETTINGS (README, Privacy); turned on, nothing is written for them.
+  {
+    std::ofstream(work / "user" / "MechWarrior.ini") << "send_counts=0\ncombat_speed=2\ngame_folder=/games/mw1\n";
+    check(MwSdlLoadUserConfiguration() && !mwSdlSendCounts, "the player's counts off read");
+    check(MwSdlResetUserConfiguration(), "RESET SETTINGS done, counts off");
+    std::stringstream text;
+    text << std::ifstream(work / "user" / "MechWarrior.ini").rdbuf();
+    check(text.str() == "game_folder=/games/mw1\nsend_counts=0\n", "the file keeps the game folder and the counts off");
+    check(!mwSdlSendCounts, "the counts stay off in play");
+    mwSdlGameFolder[0] = 0;
+    check(MwSdlResetUserConfiguration(), "RESET SETTINGS done, no game folder");
+    std::stringstream alone;
+    alone << std::ifstream(work / "user" / "MechWarrior.ini").rdbuf();
+    check(alone.str() == "send_counts=0\n", "without a game folder the file keeps the counts off alone");
+    mwSdlSendCounts = true;
+    check(MwSdlResetUserConfiguration() && !fs::exists(work / "user" / "MechWarrior.ini"),
+          "counts on and no game folder: the player's file goes");
+  }
 
   MwSdlShutdownVideo();
   SDL_Quit();

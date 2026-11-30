@@ -1,6 +1,7 @@
 // The music setting (src/SDL/SDLBackend_Config.cpp): music=soundfont, speaker
 // or off; the old sound_system and ROM keys still load; the packaged ini is
 // read first and the player's, read last, decides when it names the music.
+// send_counts (the install and update counts, README Privacy) the same way.
 #include "SDLBackend.h"
 #include <cstdio>
 #include <filesystem>
@@ -17,12 +18,14 @@ void Check(bool ok, const std::string &what) {
   std::printf("FAIL %s\n", what.c_str());
 }
 
-// The host's own default, before any ini: read once, at the start.
+// The host's own defaults, before any ini: read once, at the start.
 const MwHostMusic kDefault = mwSdlMusic;
+const bool kCountsDefault = mwSdlSendCounts;
 
 // Loads the packaged ini, then the player's if there is one; false if either is refused.
 bool Load(const std::string &packaged, const char *player = nullptr) {
   mwSdlMusic = kDefault;
+  mwSdlSendCounts = kCountsDefault;
   const auto file = [](const char *name, const std::string &text) {
     std::ofstream(kDir / name) << text;
     return (kDir / name).string();
@@ -58,6 +61,16 @@ int main(int, char **) {
   Check(Is(MW_MUSIC_OFF, "music=soundfont\n", "music=off\n"), "the player's off over the packaged soundfont");
   Check(Is(MW_MUSIC_SOUNDFONT, "music=soundfont\n", "combat_speed=2\n"), "a player's ini without music keeps the packaged one");
   Check(!Load("music=speaker\n", "music=loud\n") && mwSdlMusic == MW_MUSIC_SPEAKER, "a refused player's ini changes nothing");
+
+  Check(kCountsDefault, "the counts: on by default");
+  Check(Load("") && mwSdlSendCounts, "no key: the counts on");
+  Check(Load("send_counts=0\n") && !mwSdlSendCounts, "send_counts=0: off");
+  Check(Load("send_counts = 1 \n") && mwSdlSendCounts, "send_counts=1, with spaces: on");
+  Check(Load("send_counts=1\n", "send_counts=0\n") && !mwSdlSendCounts, "the player's 0 over the packaged 1");
+  Check(Load("send_counts=1\n", "combat_speed=2\n") && mwSdlSendCounts, "a player's ini without the key keeps the packaged one");
+  Check(!Load("send_counts=2\n") && mwSdlSendCounts, "send_counts=2 is refused and changes nothing");
+  Check(!Load("send_counts=1\n", "send_counts=off\nmusic=off\n") && mwSdlSendCounts && mwSdlMusic == kDefault,
+        "a refused player's ini leaves the counts and the music as the packaged one set them");
 
   std::filesystem::remove_all(kDir);
   std::printf("music_setting: %s\n", failures ? "FAILED" : "ok");

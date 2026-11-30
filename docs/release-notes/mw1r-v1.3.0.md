@@ -19,6 +19,10 @@ game itself plays as in 1.0.2.
 - **The SETUP reminder shows at every start,** started from the launcher too, for a few seconds in the corner.
 - **Started from the launcher, the game shows UPDATE AVAILABLE in its corner when the launcher knows of a newer
   version,** and sends you back to the launcher to get it. Started on its own, it keeps its own update check.
+- **The game counts its installs and updates.** On its first start after an install or an update it sends one request
+  to reverse-engineered.com: the game, the version it went from and to, who did it (the game, the launcher, or you
+  with a Setup, disk image or zip) and where the files came from. No name, account, machine id or path. `send_counts=0`
+  in `MechWarrior.ini`, in your own folder, turns it off.
 
 ## New in 1.2.0
 

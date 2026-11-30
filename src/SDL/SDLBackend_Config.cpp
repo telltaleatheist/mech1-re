@@ -7,6 +7,7 @@
 
 MwHostMusic mwSdlMusic=MW_MUSIC_SOUNDFONT;
 char mwSdlGameFolder[4096];
+bool mwSdlSendCounts=true;
 enum { HOST_MIN_COMBAT_TICK_MS=20,HOST_MAX_COMBAT_TICK_MS=500 };
 static char userConfigurationPath[4096];
 
@@ -29,6 +30,7 @@ bool MwSdlLoadTimingConfiguration(const char *path,bool optional)
     uint32_t tickMs=mwSdlCombatTickMs;uint8_t speed=mwSdlCombatSpeed;
     MwHostMusic music=mwSdlMusic,oldMusic=mwSdlMusic;
     bool musicNamed=false,oldNamed=false;
+    bool sendCounts=mwSdlSendCounts;
     bool valid=true;
     while (fgets(line,sizeof(line),file))
     {
@@ -60,6 +62,11 @@ bool MwSdlLoadTimingConfiguration(const char *path,bool optional)
             if (strlen(value)>=sizeof(gameFolder)) {valid=false;break;}
             strcpy(gameFolder,value);
         }
+        else if (!strcmp(key,"send_counts")) /* The install and update counts (README, Privacy): 0 sends none. */
+        {
+            if (!ParseWhole(value,0,1,&number)) {valid=false;break;}
+            sendCounts=number!=0;
+        }
         else if (!strcmp(key,"cpu_cycles_per_ms")) /* The old cycle model's key: ignored. */
             fprintf(stderr,"%s: cpu_cycles_per_ms is no longer used; combat_tick_ms sets the combat speed.\n",path);
         else if (!strcmp(key,"music"))
@@ -87,7 +94,7 @@ bool MwSdlLoadTimingConfiguration(const char *path,bool optional)
     if (!musicNamed && oldNamed) music=oldMusic; /* music= decides, whatever the old key says. */
     if (valid)
     {
-        mwSdlCombatTickMs=tickMs;mwSdlCombatSpeed=speed;mwSdlMusic=music;
+        mwSdlCombatTickMs=tickMs;mwSdlCombatSpeed=speed;mwSdlMusic=music;mwSdlSendCounts=sendCounts;
         strcpy(mwSdlGameFolder,gameFolder);
     }
     return valid;
@@ -113,17 +120,21 @@ bool MwSdlLoadUserConfiguration(void)
     return MwSdlLoadTimingConfiguration(userConfigurationPath,true);
 }
 /* RESET SETTINGS (the kit's menu): the player's MechWarrior.ini keeps only
- * game_folder, where the game's files are, which is no setting; the combat
+ * game_folder, where the game's files are, which is no setting, and
+ * send_counts=0 when the player turned the counts off (a reset never turns
+ * them back on); the combat
  * tick and speed are the packaged ones again at once. The music plays on as
  * it is until the next start, which reads it from the packaged file. */
 bool MwSdlResetUserConfiguration(void)
 {
     if (!userConfigurationPath[0] || !packagedKept) return false;
-    if (mwSdlGameFolder[0])
+    if (mwSdlGameFolder[0] || !mwSdlSendCounts)
     {
         FILE *file=fopen(userConfigurationPath,"w");
         if (!file) return false;
-        bool written=fprintf(file,"game_folder=%s\n",mwSdlGameFolder)>0;
+        bool written=true;
+        if (mwSdlGameFolder[0] && fprintf(file,"game_folder=%s\n",mwSdlGameFolder)<=0) written=false;
+        if (!mwSdlSendCounts && fprintf(file,"send_counts=0\n")<=0) written=false;
         if (fclose(file)) written=false;
         if (!written) return false;
     }

@@ -75,6 +75,7 @@ const char *MwSdlUserConfigurationPath(void);
 /* game_folder: the player's MW1 files, set up once by the setup screen when
  * the program starts without them (an installed copy, double-clicked). */
 extern char mwSdlGameFolder[4096];
+extern bool mwSdlSendCounts; /* send_counts in MechWarrior.ini: the install and update counts (README, Privacy) */
 void MwSdlAllowNestedTicks(void);
 void MwSdlInstallCampaignInterrupts(void);
 void MwSdlRestoreCampaignInterrupts(void);

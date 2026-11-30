@@ -73,6 +73,14 @@ update or an uninstall leaves them alone:
 The [BattleTech launcher](https://github.com/telltaleatheist/mech3-re) can install, set up, start and update it
 too.
 
+### Privacy
+
+On its first start after an install or an update, the game sends one request to reverse-engineered.com so I can
+count installs and updates: the game (`mw1r`), the version it went from and to, who did it (`launcher=game` or
+`launcher`, `via=game`, `launcher` or `hand`, for a Setup, disk image or zip put over an older copy) and where the
+files came from (`src=github`, `mirror` or `none`). Nothing else is sent: no name, account, machine id or path.
+`send_counts=0` in `MechWarrior.ini`, in your own folder, turns it off.
+
 The original's copy protection is left out: the game never asks for it.
 
 ## This project and the game

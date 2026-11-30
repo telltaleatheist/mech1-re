@@ -513,6 +513,10 @@ rekit::sdl::MenuHooks menu_hooks(const std::string& game) {
   u.catalogs.assign(std::begin(setup::kOriginalCatalogs), std::end(setup::kOriginalCatalogs));
   u.keys = {setup::kCatalogKey};
   u.keep_now = [user, settings] { return MwSetupBackupList(user, settings); };  // at backup time: today's saves too
+  // The install and update counts (the kit's docs/counts.md; README, Privacy): the signed catalog's address when the
+  // start's check read one, else the site's; send_counts=0 in MechWarrior.ini sends none.
+  u.counts_url = "https://reverse-engineered.com/launcher/hit";
+  u.counts_on = [] { return mwSdlSendCounts; };
   return h;
 }
 
