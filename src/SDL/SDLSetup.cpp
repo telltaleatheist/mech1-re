@@ -448,8 +448,9 @@ std::string& start_note() {
 // Earlier Setups' folders no uninstaller points to (re-setup-kit's old_install.h): cleared of the files a Setup put there,
 // once, at a start that plays, after the player's folder and the game files settled (MwSetupSettleUserFolder,
 // move_old_install), so their install/ and saves have been taken first. Not in a run that names its own save folder
-// (MECHWARRIOR_SAVE_DIRECTORY: a test's or a sandbox's, never the machine's folders), unless it names the folders to
-// look at too (MECHWARRIOR_OLD_INSTALL_FOLDERS, ';' between them: checks' twins).
+// (MECHWARRIOR_SAVE_DIRECTORY: a test's or a sandbox's) or under any check (RE_KIT_TEST), never the machine's folders,
+// unless it names the folders to look at too (MECHWARRIOR_OLD_INSTALL_FOLDERS, ';' between them: checks' twins). The
+// release's AppId is always left with this build's (a test build's stand-in).
 void clear_old_installs(const std::string& user) {
   static bool done = false;
   if (done) return;
@@ -462,10 +463,13 @@ void clear_old_installs(const std::string& user) {
       if (end > at) folders.push_back(all.substr(at, end - at));
       at = end + 1;
     }
-  } else if (std::getenv("MECHWARRIOR_SAVE_DIRECTORY")) {
+  } else if (std::getenv("MECHWARRIOR_SAVE_DIRECTORY") || std::getenv("RE_KIT_TEST")) {
+    std::fprintf(stderr, "setup: old installs: none looked at (%s names no folders)\n",
+                 std::getenv("RE_KIT_TEST") ? "a check" : "a run with its own save folder");
     return;
   }
-  const rekit::OldInstallGame g = setup::old_install_game("{" MECHWARRIOR_SETUP_APPID "}", user, folders);
+  const rekit::OldInstallGame g =
+      setup::old_install_game(setup::old_install_app_ids(MECHWARRIOR_SETUP_APPID, MECHWARRIOR_RELEASE_APPID), user, folders);
   const std::vector<rekit::OldInstall> results = rekit::clear_old_installs(g, program_dir());
   for (const rekit::OldInstall& r : results) std::fprintf(stderr, "setup: %s\n", rekit::old_install_log(r, setup::kFolderName).c_str());
   start_note() = rekit::old_install_note(user, results, setup::kFolderName);

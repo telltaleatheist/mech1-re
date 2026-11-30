@@ -27,9 +27,14 @@ std::vector<std::string> program_files_bases();
 // `why`, if it can't be read (a build fault its test catches).
 const std::vector<rekit::ManifestEntry>& known_files(std::string* why = nullptr);
 
+// The AppIds whose registered folders are always left ("{GUID}" each): this build's Setup's, and the release's
+// (installer.iss's ReleaseGuid) when a test build has a stand-in, so a test build never takes a real install for an
+// earlier one.
+std::vector<std::string> old_install_app_ids(const std::string& setup_guid, const std::string& release_guid);
+
 // The game for rekit::clear_old_installs: `folders` (else this system's: old_install_folders of program_files_bases and
-// the family record), the Setup's AppId `app_id` ("{GUID}"), the table, the user folder for its program record.
-rekit::OldInstallGame old_install_game(const std::string& app_id, const std::string& user,
+// the family record), the AppIds (old_install_app_ids), the table, the user folder for its program record.
+rekit::OldInstallGame old_install_game(const std::vector<std::string>& app_ids, const std::string& user,
                                        const std::vector<std::string>& folders = {});
 
 }  // namespace mw1o::setup

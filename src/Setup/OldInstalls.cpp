@@ -68,10 +68,16 @@ const std::vector<rekit::ManifestEntry>& known_files(std::string* why) {
   return table;
 }
 
-rekit::OldInstallGame old_install_game(const std::string& app_id, const std::string& user, const std::vector<std::string>& folders) {
+std::vector<std::string> old_install_app_ids(const std::string& setup_guid, const std::string& release_guid) {
+  std::vector<std::string> out = {"{" + setup_guid + "}"};
+  if (!release_guid.empty() && release_guid != setup_guid) out.push_back("{" + release_guid + "}");
+  return out;
+}
+
+rekit::OldInstallGame old_install_game(const std::vector<std::string>& app_ids, const std::string& user, const std::vector<std::string>& folders) {
   rekit::OldInstallGame g;
   g.key = "mw1r";
-  g.app_ids = {app_id};
+  g.app_ids = app_ids;
   g.user_folder = user;
   g.known_files = known_files();
   if (!folders.empty()) {

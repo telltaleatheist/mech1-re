@@ -421,7 +421,8 @@ if(MECHWARRIOR_BUILD_SDL)
     if(NOT MECHWARRIOR_RELEASE_TAG STREQUAL "" AND NOT MECHWARRIOR_SETUP_APPID STREQUAL MECHWARRIOR_ISS_APPID)
         message(FATAL_ERROR "A release (${MECHWARRIOR_RELEASE_TAG}) has the release's AppId, not the stand-in ${MECHWARRIOR_SETUP_APPID}")
     endif()
-    set_source_files_properties(src/SDL/SDLSetup.cpp PROPERTIES COMPILE_DEFINITIONS "MECHWARRIOR_SETUP_APPID=\"${MECHWARRIOR_SETUP_APPID}\"")
+    set_source_files_properties(src/SDL/SDLSetup.cpp PROPERTIES COMPILE_DEFINITIONS
+                                "MECHWARRIOR_SETUP_APPID=\"${MECHWARRIOR_SETUP_APPID}\";MECHWARRIOR_RELEASE_APPID=\"${MECHWARRIOR_ISS_APPID}\"")
     # The 1.0.0-1.0.2 Setups' known-files table (tools/package/known_files.py writes it), compiled in for the old-install
     # clear (src/Setup/OldInstalls.cpp).
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tools/package/known-files.txt")

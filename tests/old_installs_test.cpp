@@ -47,8 +47,12 @@ static void folders() {
                                          (fs::path("C:/PF86") / "MechWarrior 1 Rebuild").string(),
                                          (fs::path("C:/PF86") / "BattleTech" / "MechWarrior 1 Rebuild").string()};
   EXPECT(f == want);
-  rekit::OldInstallGame g = setup::old_install_game("{00000000-0000-0000-0000-000000000001}", "u", {"a", "b"});
-  EXPECT(g.key == "mw1r" && g.folders == std::vector<std::string>({"a", "b"}) && g.app_ids.size() == 1 && g.user_folder == "u" &&
+  // A test build's stand-in AppId and the release's: both registered folders left; a release build's one, once.
+  const std::vector<std::string> both = setup::old_install_app_ids("00000000-0000-0000-0000-000000000001", "1C0E0A0B-0000-0000-0000-000000000002");
+  EXPECT(both == std::vector<std::string>({"{00000000-0000-0000-0000-000000000001}", "{1C0E0A0B-0000-0000-0000-000000000002}"}));
+  EXPECT(setup::old_install_app_ids("1C0E0A0B-0000-0000-0000-000000000002", "1C0E0A0B-0000-0000-0000-000000000002").size() == 1);
+  rekit::OldInstallGame g = setup::old_install_game(both, "u", {"a", "b"});
+  EXPECT(g.key == "mw1r" && g.folders == std::vector<std::string>({"a", "b"}) && g.app_ids == both && g.user_folder == "u" &&
          g.known_files.size() == setup::known_files().size() && g.players.empty());
 }
 
@@ -60,7 +64,7 @@ static void cleared(const fs::path& work) {
   put(recorded / "mw1r.exe", "a later program"), put(recorded / "unins000.dat", "inno");
   put(recorded / "rebuild-files.sha256", sum_of("a later program") + "  mw1r.exe\n");
   put(bare / "mw1r.exe", "a program no release shipped"), put(bare / "unins000.exe", "inno");
-  rekit::OldInstallGame g = setup::old_install_game("{00000000-0000-0000-0000-000000000001}", "", {recorded.string(), bare.string()});
+  rekit::OldInstallGame g = setup::old_install_game({"{00000000-0000-0000-0000-000000000001}"}, "", {recorded.string(), bare.string()});
   g.registered = [] { return std::vector<fs::path>{}; };
   const std::vector<rekit::OldInstall> r = rekit::clear_old_installs(g, (work / "new").string());
   for (const rekit::OldInstall& o : r) std::printf("  %s\n", rekit::old_install_log(o, "MechWarrior 1 Rebuild").c_str());

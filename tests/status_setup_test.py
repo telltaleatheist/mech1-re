@@ -56,8 +56,12 @@ def then_play(program, args, env, timeout=60):
 
 def start(program, args, env, timeout=60):
     """A start that plays (hidden, through the test's drivers), stopped once its log names the game files. The log's
-    lines, then what it printed (the kit's setup screen says its steps on stdout)."""
-    log = os.path.join(env["MECHWARRIOR_SAVE_DIRECTORY"], "mechwarrior.log")
+    lines, then what it printed (the kit's setup screen says its steps on stdout). Without a save folder the log is the
+    one under the run's HOME (a fresh sandbox's: the player's folder, wherever the platform puts it)."""
+    if "MECHWARRIOR_SAVE_DIRECTORY" in env:
+        log = os.path.join(env["MECHWARRIOR_SAVE_DIRECTORY"], "mechwarrior.log")
+    else:
+        log = os.path.join(env["HOME"], "no-log-yet")
     if os.path.exists(log):
         os.remove(log)
     printed = tempfile.TemporaryFile()
@@ -66,6 +70,8 @@ def start(program, args, env, timeout=60):
     lines = []
     while time.monotonic() < end:
         done = p.poll() is not None
+        if "MECHWARRIOR_SAVE_DIRECTORY" not in env:
+            log = next((os.path.join(d, "mechwarrior.log") for d, _, fs in os.walk(env["HOME"]) if "mechwarrior.log" in fs), log)
         lines = open(log, errors="replace").read().splitlines() if os.path.exists(log) else []
         if done or any(l.startswith("setup: game files ") and not l.startswith("setup: game files into ") for l in lines):
             break
@@ -367,6 +373,13 @@ def old_installs_in(a, work, base, twins):
     out = start(a.program, [], dict(env, MECHWARRIOR_OLD_INSTALL_FOLDERS=""))
     check(os.path.exists(os.path.join(left, "mw1r.exe")) and not any("The earlier" in l for l in out),
           "break: a run that names its save folder only looks at no folder of the machine's")
+    home = os.path.join(work, "home-old-installs")  # a fresh one: no save folder named, the player's folder under it
+    os.makedirs(os.path.join(home, "share"))
+    out = start(a.program, [], dict(base, RE_KIT_TEST="1", MECHWARRIOR_OLD_INSTALL_FOLDERS="", HOME=home, APPDATA=home,
+                                    LOCALAPPDATA=home, XDG_DATA_HOME=os.path.join(home, "share"), CFFIXED_USER_HOME=home))
+    check(os.path.exists(os.path.join(left, "mw1r.exe")) and
+          "setup: old installs: none looked at (a check names no folders)" in out and not any("The earlier" in l for l in out),
+          "break: a check (RE_KIT_TEST) without its own save folder looks at no folder of the machine's")
 
 
 def copies_in_reach(program):
