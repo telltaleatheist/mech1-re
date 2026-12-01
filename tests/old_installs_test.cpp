@@ -42,10 +42,11 @@ static void table() {
 static void folders() {
   const std::vector<std::string> f = setup::old_install_folders({"C:/PF", "C:/PF86", "", "C:/PF"}, "C:/PF/BattleTech");
   for (const std::string& s : f) std::printf("folder: %s\n", s.c_str());
-  const std::vector<std::string> want = {(fs::path("C:/PF") / "MechWarrior 1 Rebuild").string(),
-                                         (fs::path("C:/PF") / "BattleTech" / "MechWarrior 1 Rebuild").string(),
-                                         (fs::path("C:/PF86") / "MechWarrior 1 Rebuild").string(),
-                                         (fs::path("C:/PF86") / "BattleTech" / "MechWarrior 1 Rebuild").string()};
+  // Normalized as the function gives them (on Windows C:\PF\..., so the family root's folder matches its base's).
+  auto n = [](const fs::path& p) { return p.lexically_normal().string(); };
+  const std::vector<std::string> want = {n(fs::path("C:/PF") / "MechWarrior 1 Rebuild"), n(fs::path("C:/PF") / "BattleTech" / "MechWarrior 1 Rebuild"),
+                                         n(fs::path("C:/PF86") / "MechWarrior 1 Rebuild"),
+                                         n(fs::path("C:/PF86") / "BattleTech" / "MechWarrior 1 Rebuild")};
   EXPECT(f == want);
   // A test build's stand-in AppId and the release's: both registered folders left; a release build's one, once.
   const std::vector<std::string> both = setup::old_install_app_ids("00000000-0000-0000-0000-000000000001", "1C0E0A0B-0000-0000-0000-000000000002");
