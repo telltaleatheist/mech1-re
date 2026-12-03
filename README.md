@@ -1,5 +1,7 @@
 # MechWarrior 1 Rebuild (mech1-re)
 
+**Website:** [reverse-engineered.com/mechwarrior-1](https://reverse-engineered.com/mechwarrior-1/), with the downloads and the other BattleTech games.
+
 A rebuild of **MechWarrior** (Activision, 1989, developed by Dynamix) as a modern C++ program, so the game runs on
 today's Windows, macOS and Linux. It is built on **[Elthial's MechWarrior SDL port](https://github.com/Elthial/Mechwarrior-sdl-port)**,
 the readable reconstruction of the original program.
