@@ -119,7 +119,7 @@ std::string describe(const rekit::Found& f, bool imported, std::FILE* log) {
 }
 
 // MW1 on the kit's screens: its title and the rebuild's badge (data/setup). The look is the kit's, the same in every
-// game (re-setup-kit one_look). Nothing in it is the original game's.
+// game (re-kit one_look). Nothing in it is the original game's.
 rekit::sdl::Theme theme() {
   rekit::sdl::Theme t;
   const std::filesystem::path setup = std::filesystem::path(MwSdlDataDirectory()) / "setup";
@@ -445,7 +445,7 @@ std::string& start_note() {
   return note;
 }
 
-// Earlier Setups' folders no uninstaller points to (re-setup-kit's old_install.h): cleared of the files a Setup put there,
+// Earlier Setups' folders no uninstaller points to (re-kit's old_install.h): cleared of the files a Setup put there,
 // once, at a start that plays, after the player's folder and the game files settled (MwSetupSettleUserFolder,
 // move_old_install), so their install/ and saves have been taken first. Not in a run that names its own save folder
 // (MECHWARRIOR_SAVE_DIRECTORY: a test's or a sandbox's) or under any check (RE_KIT_TEST), never the machine's folders,
@@ -572,7 +572,7 @@ void MwSetupSettleUserFolder(void) {
   } import;
   if (std::getenv("MECHWARRIOR_SAVE_DIRECTORY")) return;  // a folder named by the run: nothing to settle
   const setup::Settled s =
-      setup::settle_user_folder(setup::pref_folder(setup::kOrganisation, setup::kApplication),
+      setup::settle_user_folder(setup::pref_folder(rekit::family().folder, setup::kApplication),
                                 setup::pref_folder(setup::kOldOrganisation, setup::kOldApplication));
   if (s.kind == setup::Settled::kMoved)
     std::fprintf(stderr, "setup: moved %s to %s\n", s.from.c_str(), s.folder.c_str());

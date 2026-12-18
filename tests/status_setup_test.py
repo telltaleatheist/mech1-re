@@ -1,4 +1,4 @@
-"""The launcher contract on the built program (re-setup-kit DESIGN.md):
+"""The launcher contract on the built program (re-kit DESIGN.md):
 `mechwarrior --status` prints one JSON line, exits 0, opens no window and
 writes nothing; `mechwarrior --setup` exits 0 ready, 1 cancelled, 2 failed
 (the reason as {"error": ...} on stdout) and never opens a picker in a hidden
@@ -25,6 +25,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import served_setup  # noqa: E402
 
 failures = 0
+WORK = None  # the test's own folder: every run's user folders inside it (BT-122)
+# The user folders a run's program and the kit read (the kit's tests/own_home.h, user_vars).
+USER_VARS = ("HOME", "USERPROFILE", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "APPDATA", "LOCALAPPDATA") + \
+    (("CFFIXED_USER_HOME",) if sys.platform == "darwin" else ())
 
 
 def check(ok, what):
@@ -42,7 +46,51 @@ def tree(root):
     return sorted(out)
 
 
+def own_home(home):
+    """Every user folder in USER_VARS at `home` (XDG_DATA_HOME at its share, XDG_CONFIG_HOME at its config)."""
+    return {n: os.path.join(home, "share") if n == "XDG_DATA_HOME" else os.path.join(home, "config") if n == "XDG_CONFIG_HOME"
+            else home for n in USER_VARS}
+
+
+def guarded(env):
+    """Refused, and the test stopped, when a run's user folder is missing or outside the test's folder."""
+    work = os.path.normcase(os.path.realpath(WORK)) + os.sep
+    out = [n for n in USER_VARS if not env.get(n) or not (os.path.normcase(os.path.realpath(env[n])) + os.sep).startswith(work)]
+    if out:
+        print("FAIL refused: %s outside the test's folder %s (BT-122)" % (", ".join("%s=%s" % (n, env.get(n, "(unset)")) for n in out), WORK))
+        sys.exit(1)
+
+
+def real_places():
+    """The machine's own family folders, as the user's environment names them (before the sandbox)."""
+    home = os.path.expanduser("~")
+    if os.name == "nt":
+        return [os.path.join(os.environ.get("APPDATA", ""), "BattleTech"),
+                os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "BattleTech")]
+    if sys.platform == "darwin":
+        return [os.path.join(home, "Library", "Application Support", "BattleTech"), "/Applications/BattleTech",
+                os.path.join(home, "Applications", "BattleTech")]
+    return [os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.join(home, ".local", "share"), "BattleTech"),
+            os.path.join(home, "BattleTech")]
+
+
+def look(places):
+    out = {}
+    for top in places:
+        out[top] = os.path.isdir(top)
+        for d, dirs, files in os.walk(top):
+            for f in files + dirs:
+                q = os.path.join(d, f)
+                try:
+                    s = os.lstat(q)
+                    out[q] = (s.st_size, s.st_mtime_ns)
+                except OSError:
+                    out[q] = None
+    return out
+
+
 def run(program, args, env, timeout=60):
+    guarded(env)
     t = time.monotonic()
     p = subprocess.run([program] + args, env=env, capture_output=True, text=True, timeout=timeout)
     return p, time.monotonic() - t
@@ -64,6 +112,7 @@ def start(program, args, env, timeout=60):
         log = os.path.join(env["HOME"], "no-log-yet")
     if os.path.exists(log):
         os.remove(log)
+    guarded(env)
     printed = tempfile.TemporaryFile()
     p = subprocess.Popen([program] + args, env=env, stdout=printed, stderr=subprocess.STDOUT)
     end = time.monotonic() + timeout
@@ -437,18 +486,21 @@ def main():
     work = os.path.abspath(a.work)
     shutil.rmtree(work, ignore_errors=True)  # the test's own folder
     os.makedirs(work)
+    global WORK
+    WORK = work
+    real = real_places()
+    real_before = look(real)
     base = dict(os.environ)
     for k in ("MECHWARRIOR_SAVE_DIRECTORY", "MECHWARRIOR_SETUP_PICK", "REKIT_SETUP_FRAMES", "REKIT_SETUP_GO",
               "REKIT_SETUP_FIND", "REKIT_SETUP_PICKER", "REKIT_SETUP_FILES_TO", "REKIT_SETUP_SHOT"):
         base.pop(k, None)
     base["MW1O_HIDDEN"] = "1"
     # No run sees the machine's own folders: the player's folder, the family's settings and records, the shared
-    # originals all follow HOME (APPDATA, LOCALAPPDATA on Windows; CFFIXED_USER_HOME for the Mac's own lookups).
-    # Runs that want an empty home of their own still set theirs.
+    # originals all follow HOME (APPDATA, LOCALAPPDATA, USERPROFILE on Windows; CFFIXED_USER_HOME for the Mac's own
+    # lookups). Runs that want an empty home of their own still set theirs. guarded() refuses a run that leaves one out.
     sandbox = os.path.join(work, "sandbox-home")
     os.makedirs(os.path.join(sandbox, "share"))
-    base.update(HOME=sandbox, APPDATA=sandbox, LOCALAPPDATA=sandbox, XDG_DATA_HOME=os.path.join(sandbox, "share"),
-                CFFIXED_USER_HOME=sandbox)
+    base.update(own_home(sandbox))
     near = copies_in_reach(a.program)
     check(not near, "no copy of the game is in the search's reach of the program%s" %
           ("" if not near else ": " + ", ".join(near) + " (move it away from the build's folder and its parent)"))
@@ -460,7 +512,7 @@ def main():
     # --status with an empty home: one JSON line, exit 0, nothing written, fast.
     home = os.path.join(work, "home")
     os.makedirs(home)
-    env = dict(base, HOME=home, APPDATA=home, XDG_DATA_HOME=os.path.join(home, "share"))
+    env = dict(base, **own_home(home))
     before = tree(work)
     p, took = run(a.program, ["--status"], env)
     lines = [l for l in p.stdout.splitlines() if l.strip()]
@@ -491,7 +543,7 @@ def main():
 
     # The setup screen, hidden: MW1's header and theme; no picker (unattended), a check's answer stands in.
     # FIND's search finds nothing; the screen on SDL's dummy driver (offscreen needs GL for a window on a Mac).
-    alone = dict(HOME=home, APPDATA=home, XDG_DATA_HOME=os.path.join(home, "share"), SDL_VIDEO_DRIVER="dummy")
+    alone = dict(own_home(home), SDL_VIDEO_DRIVER="dummy")
     screen = dict(env, **alone, REKIT_SETUP_FRAMES="5", REKIT_SETUP_FIND="1", REKIT_SETUP_GO="1",
                   REKIT_SETUP_PICKER="path:" + os.path.join(notgame, "README.TXT"))
     p, _ = run(a.program, ["--setup"], screen)
@@ -642,6 +694,11 @@ def main():
         found_first_run(a, work, base, os.environ["MW1O_GAME"])
 
     shutil.rmtree(work, ignore_errors=True)
+    real_after = look(real)
+    moved = sorted(q for q in set(real_before) | set(real_after) if real_before.get(q, "none") != real_after.get(q, "none"))
+    for q in moved[:20]:
+        print("  a real place changed: %s" % q)
+    check(not moved, "break: no real family folder made, changed or removed (%d entries in %s)" % (len(real_before), ", ".join(real)))
     print("%s (%d failed)" % ("FAILED" if failures else "passed", failures))
     return 1 if failures else 0
 

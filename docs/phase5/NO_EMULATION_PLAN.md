@@ -505,9 +505,9 @@ These events survive every slice in both groups, so later slices compare against
 | libarchive 3.7.9 | BSD-2-Clause | the setup reads downloads | yes |
 | zlib 1.3.1 | zlib | libarchive | yes |
 | xz 5.8.1 (liblzma) | 0BSD | libarchive | yes |
-| re-setup-kit | MIT | the setup screen and folders | yes |
-| stb_truetype, stb_image | MIT or public domain | in re-setup-kit | yes |
-| miniz (inflate) | MIT | in re-setup-kit | yes |
+| re-kit | MIT | the setup screen and folders | yes |
+| stb_truetype, stb_image | MIT or public domain | in re-kit | yes |
+| miniz (inflate) | MIT | in re-kit | yes |
 | Saira Condensed Bold | SIL OFL 1.1 | the setup screen's face | yes, for a font (reserved name "Saira") |
 | **Nuked-OPL3** | **LGPL-2.1-or-later** | AdLib option today | **no: removed by slice S9** |
 | **Munt libmt32emu** | **LGPL-2.1-or-later** | MT-32 option today | **no: removed by slice S9** |

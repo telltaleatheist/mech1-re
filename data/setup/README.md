@@ -1,6 +1,6 @@
 # The setup screen's look
 
-MechWarrior 1 Rebuild's badge on re-setup-kit's screens
+MechWarrior 1 Rebuild's badge on re-kit's screens
 (`src/SDL/SDLSetup.cpp`, `theme()`). The look and its fonts are the kit's own,
 the same in every game. Nothing here is the original game's.
 

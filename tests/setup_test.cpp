@@ -1,4 +1,4 @@
-// MechWarrior 1's setup recipe (src/Setup/Setup.h) over re-setup-kit. The game-free parts always run: the
+// MechWarrior 1's setup recipe (src/Setup/Setup.h) over re-kit. The game-free parts always run: the
 // player's folder's name, the family folder's order (in use, moved from MicroProse, a failed move, the
 // previews' copied), the carry-over (never overwriting, once only), MechWarrior.ini's game_folder, the
 // verdicts on folders that are not the game, an install refusing a folder that is not ours, --status's answer
@@ -7,6 +7,9 @@
 // an entry climbing out of the archive left out. Prints names and counts only, never the game's bytes.
 //
 //     setup_test <work folder>
+#include "own_home.h"
+#include <rekit/disc_images.h>
+#include <rekit/family.h>
 #if !defined(_WIN32)
 #include <sys/stat.h>
 #endif
@@ -287,7 +290,7 @@ void program_record(const fs::path& work) {
 
 void game_free(const fs::path& work) {
   // The player's folder's name, without making it.
-  const std::string pf = setup::pref_folder(setup::kOrganisation, setup::kApplication);
+  const std::string pf = setup::pref_folder(rekit::family().folder, setup::kApplication);
   check(pf.find("BattleTech") != std::string::npos && pf.find("MicroProse") == std::string::npos &&
             pf.find("MechWarrior 1 Rebuild") != std::string::npos,
         "the player's folder is BattleTech/MechWarrior 1 Rebuild");
@@ -733,6 +736,11 @@ void dos_saves(const fs::path& work) {
 
 int main(int argc, char** argv) {
   if (argc != 2) return std::fprintf(stderr, "usage: setup_test <work folder>\n"), 2;
+  rekit::use_family(rekit::kBattleTechFamily);
+  rekit::register_disc_images();
+  const std::vector<rekit_test::RealPlace> real = rekit_test::watch({"MechWarrior 1 Rebuild"});
+  const rekit_test::UserFolders own(fs::path(argv[1]).parent_path() / (fs::path(argv[1]).filename().string() + "-home"));
+  if (!own.ok()) return std::fprintf(stderr, "refused: %s\n", own.why().c_str()), 1;
   const fs::path work = argv[1];
   own_program = argv[0];
   std::error_code ec;
@@ -749,6 +757,7 @@ int main(int argc, char** argv) {
   else std::printf("skip the game parts: MW1O_GAME, MW1O_BTECH_REFERENCE and MW1O_BTECH_1990 not all set\n");
   if (game) files_with_game(work / "game-files", game);
   fs::remove_all(work, ec);  // nothing of the game's kept
+  for (const std::string& c : rekit_test::changed(real)) ++g_failures, std::fprintf(stderr, "FAILED a real user folder changed: %s\n", c.c_str());
   std::printf("%s (%d failed)\n", g_failures ? "FAILED" : "passed", g_failures);
   return g_failures ? 1 : 0;
 }

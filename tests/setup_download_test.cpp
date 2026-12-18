@@ -4,6 +4,9 @@
 // https://, REKIT_SETUP_ALLOW_FILE): nothing is fetched from the network. With the player's files (MW1O_GAME,
 // MW1O_BTECH_REFERENCE) the zip holds the game and NEV_UNIV.EXE, and the install is ready without it; without them
 // the zip holds a stand-in, offered and fetched but no game. Prints names and counts only, never the game's bytes.
+#include "own_home.h"
+#include <rekit/disc_images.h>
+#include <rekit/family.h>
 #include "SDLSetup.h"
 #include "Setup/ProgramRecord.h"
 #include "Setup/Setup.h"
@@ -263,6 +266,11 @@ void loose_app_moves(void) {
 
 int main(int argc, char** argv) {
   if (argc != 2) return std::fprintf(stderr, "usage: setup_download_test <work folder>\n"), 2;
+  rekit::use_family(rekit::kBattleTechFamily);
+  rekit::register_disc_images();
+  const std::vector<rekit_test::RealPlace> real = rekit_test::watch({"MechWarrior 1 Rebuild"});
+  const rekit_test::UserFolders own(fs::path(argv[1]).parent_path() / (fs::path(argv[1]).filename().string() + "-home"));
+  if (!own.ok()) return std::fprintf(stderr, "refused: %s\n", own.why().c_str()), 1;
   const fs::path work = fs::absolute(argv[1]).lexically_normal();  // a catalog's addresses hold no ".."
   std::error_code ec;
   fs::remove_all(work, ec);  // the test's own folder (the build dir's setup_download_work)
@@ -276,6 +284,7 @@ int main(int argc, char** argv) {
   std::printf("skip the download: this build has no libarchive\n");
 #endif
   fs::remove_all(work, ec);  // nothing of the game's kept
+  for (const std::string& c : rekit_test::changed(real)) ++g_failures, std::fprintf(stderr, "FAILED a real user folder changed: %s\n", c.c_str());
   std::printf("%s (%d failed)\n", g_failures ? "FAILED" : "passed", g_failures);
   return g_failures ? 1 : 0;
 }

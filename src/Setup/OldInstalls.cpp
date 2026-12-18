@@ -1,3 +1,4 @@
+#include <rekit/family.h>
 #include "Setup/OldInstalls.h"
 
 #include <filesystem>
@@ -32,7 +33,7 @@ std::vector<std::string> old_install_folders(const std::vector<std::string>& bas
   for (const std::string& b : bases) {
     if (b.empty()) continue;
     add(fs::path(b) / kOldDefaultFolder);
-    add(fs::path(b) / "BattleTech" / kOldDefaultFolder);
+    add(fs::path(b) / rekit::family().folder / kOldDefaultFolder);
   }
   if (!family_root.empty()) add(fs::path(family_root) / kOldDefaultFolder);
   return out;

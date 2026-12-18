@@ -19,7 +19,7 @@ and data belong to their rights holders. Nothing of the game is in the packages.
 | libarchive 3.7.9 | yes | yes | yes | yes | BSD 2-Clause |
 | zlib 1.3.1 | yes | yes | yes | yes | zlib |
 | xz 5.8.1, liblzma | yes | yes | yes | yes | 0BSD |
-| re-setup-kit | yes | yes | yes | yes | MIT |
+| re-kit | yes | yes | yes | yes | MIT |
 | stb_truetype, stb_image, in the kit | yes | yes | yes | yes | MIT or public domain |
 | miniz's inflate, in the kit | yes | yes | yes | yes | MIT |
 | TinySoundFont | yes | yes | yes | yes | MIT |

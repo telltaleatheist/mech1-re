@@ -396,10 +396,10 @@ def smoke(executable, game, architecture=None):
             check_release_place(untouched, game)
 
 
-# re-setup-kit's Mac signing (its README, Mac signing): a Developer ID, the hardened runtime and
+# re-kit's Mac signing (its README, Mac signing): a Developer ID, the hardened runtime and
 # notarization. Who signs comes from the environment alone (RE_SIGN_IDENTITY, RE_NOTARY_PROFILE),
 # never from here; without an identity the package is signed ad hoc, as a check build is.
-SIGNER = "extern/re-setup-kit/tools/macos/sign_notarize.sh"
+SIGNER = "extern/re-kit/tools/macos/sign_notarize.sh"
 
 
 def developer_id():
@@ -703,7 +703,7 @@ def stage_common(root, build, sdl, resources):
     stage_soundfont(root, build, resources, notices)
     # The setup kit's own third-party code (stb, miniz, Monocypher) and its fonts' licence, and hidapi, which SDL compiles in and which we use under its
     # BSD-style licence: a package without their licences is refused.
-    kit = root / "extern/re-setup-kit"
+    kit = root / "extern/re-kit"
     for name, source in [("re-setup-kit-LICENSE", kit / "LICENSE"), ("stb-LICENSE", kit / "third_party/stb/LICENSE"),
                          ("miniz-LICENSE", kit / "third_party/miniz/LICENSE"),
                          ("monocypher-LICENCE.md", kit / "third_party/monocypher/LICENCE.md"),
@@ -820,7 +820,7 @@ def check_architectures(files, archs=None):
 
 # The record of a package's own files the in-game menu's CHECK MY FILES reads (the kit's include/rekit/manifest.h).
 FILES_RECORD = "rebuild-files.sha256"
-FILES_MANIFEST = "extern/re-setup-kit/tools/files_manifest.py"
+FILES_MANIFEST = "extern/re-kit/tools/files_manifest.py"
 
 
 def write_files_record(root, folder):

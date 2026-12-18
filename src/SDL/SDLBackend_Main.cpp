@@ -134,14 +134,14 @@ bool MwSdlResolveWriteDirectory(char *directory,size_t size)
         strcpy(directory,configuredSaveDirectory);
         return true;
     }
-    const std::string unmoved=mw1o::setup::unmoved_folder(mw1o::setup::pref_folder(mw1o::setup::kOrganisation,mw1o::setup::kApplication));
+    const std::string unmoved=mw1o::setup::unmoved_folder(mw1o::setup::pref_folder(rekit::family().folder,mw1o::setup::kApplication));
     if (!unmoved.empty())
     {
         if (unmoved.size()>=size) return false;
         strcpy(directory,unmoved.c_str());
         return true;
     }
-    char *prefPath=SDL_GetPrefPath(mw1o::setup::kOrganisation,mw1o::setup::kApplication);
+    char *prefPath=SDL_GetPrefPath(rekit::family().folder,mw1o::setup::kApplication);
     if (!prefPath || strlen(prefPath)>=size) {SDL_free(prefPath);return false;}
     strcpy(directory,prefPath);SDL_free(prefPath);
     return true;

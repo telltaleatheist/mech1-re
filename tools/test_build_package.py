@@ -18,9 +18,9 @@ class PackageTests(unittest.TestCase):
     def fixture(self, root):
         for name in ["LICENSE", "MechWarrior.ini", "setup-kit-settings.json", "docs/LICENSES/MIT.txt", "docs/NOTICE.md",
                      "docs/THIRD_PARTY_NOTICES.md", "sdl/LICENSE.txt", "sdl/src/hidapi/LICENSE-bsd.txt",
-                     "data/rules/units.json", "data/ui/hub.json", "data/music/soundfont_programs.txt", "extern/re-setup-kit/LICENSE",
-                     "extern/re-setup-kit/third_party/stb/LICENSE", "extern/re-setup-kit/third_party/miniz/LICENSE",
-                     "extern/re-setup-kit/third_party/monocypher/LICENCE.md", "extern/re-setup-kit/assets/OFL.txt",
+                     "data/rules/units.json", "data/ui/hub.json", "data/music/soundfont_programs.txt", "extern/re-kit/LICENSE",
+                     "extern/re-kit/third_party/stb/LICENSE", "extern/re-kit/third_party/miniz/LICENSE",
+                     "extern/re-kit/third_party/monocypher/LICENCE.md", "extern/re-kit/assets/OFL.txt",
                      "extern/TinySoundFont/LICENSE"]:
             file = root / name
             file.parent.mkdir(parents=True, exist_ok=True)
@@ -36,7 +36,7 @@ class PackageTests(unittest.TestCase):
         (root / "build/soundfont" / build_package.SOUNDFONT).write_bytes(b"fixture bank")
         (music / "soundfont_subset.sha256").write_text(hashlib.sha256(b"fixture bank").hexdigest() + "  x\n")
         (root / "build/CMakeCache.txt").write_text(f"REKIT_LIBARCHIVE_LIB:FILEPATH={prefix / 'lib/libarchive.a'}\n"
-                                                   f"REKIT_NOTICE_FILES:INTERNAL={root / 'extern/re-setup-kit/assets/OFL.txt'}\n")
+                                                   f"REKIT_NOTICE_FILES:INTERNAL={root / 'extern/re-kit/assets/OFL.txt'}\n")
         # The kit's own tool writes the files' record (the real one: the record is checked in the package).
         tool = root / build_package.FILES_MANIFEST
         tool.parent.mkdir(parents=True, exist_ok=True)
@@ -244,8 +244,8 @@ class PackageTests(unittest.TestCase):
                 (licenses / name).write_text("text")
 
     def test_missing_kit_or_hidapi_licence_blocks_packaging(self):
-        for licence in ("extern/re-setup-kit/third_party/stb/LICENSE", "sdl/src/hidapi/LICENSE-bsd.txt",
-                        "extern/re-setup-kit/assets/OFL.txt", "extern/re-setup-kit/third_party/monocypher/LICENCE.md"):
+        for licence in ("extern/re-kit/third_party/stb/LICENSE", "sdl/src/hidapi/LICENSE-bsd.txt",
+                        "extern/re-kit/assets/OFL.txt", "extern/re-kit/third_party/monocypher/LICENCE.md"):
             with tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 self.fixture(root)

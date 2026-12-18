@@ -46,7 +46,7 @@ An installed copy is started with no arguments (a shortcut, a double-click).
 It plays from the `game_folder` line of the player's own `MechWarrior.ini`
 while that folder is still the game, else from the copy in the game's folder
 (`install/` beside the program: see below), else from the player's own copy
-(`install/` in the save directory). With none, re-setup-kit's setup
+(`install/` in the save directory). With none, re-kit's setup
 screen opens first (`src/SDL/SDLSetup.cpp`, `src/Setup`), in the rebuild's
 theme (`data/setup`). On a first start (nothing chosen yet) its own search
 looks on the computer and sets a copy it finds up at once; after a chosen
@@ -56,7 +56,7 @@ player picks their copy of MechWarrior (its `BTECH.EXE` or `MW_MAIN.EXE`, its
 folder through one of its files, or the archive it came in, such as a .zip);
 "Use these game files?" copies it into the game's folder's `install/`, or
 with CHANGE FOLDER into a folder of the game's own (marked `game=mw1r`). The
-game's folder is where a release's program is (re-setup-kit's
+game's folder is where a release's program is (re-kit's
 `game_location`, its DESIGN.md "Where a game lives"): the Setup's folder, a
 zip's or tarball's folder holding only the package's files (its
 `rebuild-files.sha256`), an AppImage's folder in the BattleTech family folder,
@@ -138,7 +138,7 @@ The save directory is `MECHWARRIOR_SAVE_DIRECTORY`, or SDL's per-user folder:
 `%APPDATA%\BattleTech\MechWarrior 1 Rebuild` on Windows,
 `~/Library/Application Support/BattleTech/MechWarrior 1 Rebuild` on macOS and
 `~/.local/share/BattleTech/MechWarrior 1 Rebuild` on Linux (or under
-`$XDG_DATA_HOME`): the family's folder, re-setup-kit's `rekit::kFamilyOrg`.
+`$XDG_DATA_HOME`): the family's folder, re-kit's `rekit::kFamilyOrg`.
 Nothing is written into the install folder. Each start settles it in this
 order (`setup::settle_user_folder`):
 
@@ -233,7 +233,7 @@ its old name is no longer fetched.
   takes either.
   - Without a signing identity (a check build, CI), everything is signed ad
     hoc and the first start needs right-click, Open.
-  - With one, re-setup-kit's `tools/macos/sign_notarize.sh` signs instead
+  - With one, re-kit's `tools/macos/sign_notarize.sh` signs instead
     (`sign_app`): a Developer ID, the hardened runtime and a timestamp. It
     then signs the dmg, notarizes it, and staples the ticket to the dmg and
     the app (`notarize_dmg`), and the `.sha256` is written after that. Who

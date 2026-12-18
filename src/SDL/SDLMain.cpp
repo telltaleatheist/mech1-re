@@ -1,4 +1,6 @@
 #define SDL_MAIN_HANDLED
+#include <rekit/disc_images.h>
+#include <rekit/family.h>
 #include "SDLBackend.h"
 #include <SDL3/SDL_main.h>
 #include <stdio.h>
@@ -64,6 +66,8 @@ static std::string Because(void)
 static int Refuse(int code,const std::string &why) {MwSdlRefuseStart(why);return code;}
 int main(int argc,char **argv)
 {
+    rekit::use_family(rekit::kBattleTechFamily);
+    rekit::register_disc_images();
     const int startArgc=argc; /* the start's own words, before --data and the pilot's are taken out */
     MwSdlPrepareNotices(!MwSetupUnattended() && !MwSdlScriptedRun());
     /* A run with no player (a test's, a hidden one) is a background app on
@@ -91,7 +95,7 @@ int main(int argc,char **argv)
     {pilotDirectory=argv[argc-1];argc-=2;}
     else if(argc>=2 && !strcmp(argv[argc-1],"--no-support-pilot"))--argc;
     bool help=argc==2 && (!strcmp(argv[1],"--help") || !strcmp(argv[1],"-h"));
-    /* The launcher contract (re-setup-kit): --status answers before anything
+    /* The launcher contract (re-kit): --status answers before anything
      * is read or written; --setup sets the game up and plays nothing. */
     if (argc==2 && !strcmp(argv[1],"--status")) return MwSetupPrintStatus();
     bool setupOnly=argc==2 && !strcmp(argv[1],"--setup");

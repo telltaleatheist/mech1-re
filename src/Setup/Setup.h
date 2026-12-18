@@ -1,4 +1,4 @@
-// MechWarrior 1's setup recipe for re-setup-kit (extern/re-setup-kit,
+// MechWarrior 1's setup recipe for re-kit (extern/re-kit,
 // DESIGN.md there): what an install of the 1989/1990 game is, where it may
 // be, how it is copied into the player's folder, and the launcher contract's
 // --status. The kit knows no game; everything MechWarrior-specific is here.
@@ -6,6 +6,7 @@
 // size and CRC (src/Support/BtechImage.cpp).
 #pragma once
 
+#include <rekit/family.h>
 #include <rekit/family_folder.h>
 #include <rekit/files.h>
 #include <rekit/sources.h>
@@ -30,8 +31,7 @@ inline constexpr const char* kOriginalCatalogs[] = {"https://reverse-engineered.
 inline constexpr const char* kCatalogKey = "4e2d26a76ab9f92876ca86aa915b9d61de1ed93b854610be07c70179136bfced";
 inline constexpr const char* kOriginalKey = "mw1r";
 // The player's folder (saves, story/, MechWarrior.ini, the log): SDL's per-user folder for these names, under
-// the family's folder (BattleTech; the games' test installs used MicroProse, taken across by settle_user_folder).
-inline constexpr const char* kOrganisation = rekit::kFamilyOrg;
+// the family's folder (rekit::family().folder; the games' test installs used MicroProse, taken across by settle_user_folder).
 inline constexpr const char* kApplication = "MechWarrior 1 Rebuild";
 // Where the previews kept it; carried over once (carry_over).
 inline constexpr const char* kOldOrganisation = "BattleTechReverse";
@@ -46,7 +46,7 @@ inline constexpr uint64_t kMaxGameBytes = uint64_t(512) << 20;
 // (%APPDATA%, ~/Library/Application Support, $XDG_DATA_HOME or ~/.local/share), WITHOUT making it: --status
 // writes nothing. "" when the platform's base cannot be found.
 std::string pref_folder(const char* organisation, const char* application);
-// The player's folder: MECHWARRIOR_SAVE_DIRECTORY, else pref_folder(kOrganisation, kApplication), or the same
+// The player's folder: MECHWARRIOR_SAVE_DIRECTORY, else pref_folder(rekit::family().folder, kApplication), or the same
 // game's folder under the old name while that one is still in use (unmoved_folder). Not made here.
 std::string user_folder();
 // A folder with something in it besides the system's .DS_Store.

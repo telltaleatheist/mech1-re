@@ -27,7 +27,7 @@ without them is refused. The music is played through TinySoundFont (MIT,
 `extern/TinySoundFont`, with its licence and pinned commit).
 
 The setup screen and the menu over the game (Shift+Alt+F1, Cmd+Shift+F1 on
-the Mac) come from re-setup-kit (MIT, `extern/re-setup-kit`), which carries
+the Mac) come from re-kit (MIT, `extern/re-kit`), which carries
 stb_truetype and stb_image (public domain or MIT, the reader's choice), miniz's
 inflate (MIT) and Monocypher (CC0 or BSD 2-clause, for the signed catalog and
 updates); their licences are in the kit's `third_party` folders and are copied

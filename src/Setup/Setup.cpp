@@ -182,7 +182,7 @@ std::string pref_folder(const char* organisation, const char* application) {
 std::string user_folder() {
   const std::string configured = env("MECHWARRIOR_SAVE_DIRECTORY");
   if (!configured.empty()) return with_slash(configured);
-  const std::string folder = pref_folder(kOrganisation, kApplication);
+  const std::string folder = pref_folder(rekit::family().folder, kApplication);
   const std::string unmoved = unmoved_folder(folder);
   return unmoved.empty() ? folder : unmoved;
 }
