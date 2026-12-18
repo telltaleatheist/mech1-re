@@ -456,6 +456,12 @@ rekit::SearchHints hints() {
   for (const char* p : parents)
     for (const char* n : names) h.other_folders.push_back(std::string(p) + n);
   h.drop_in = true;
+  // BT-103: the download the catalog names (its "original"), looked for in Downloads, the Desktop and Documents on
+  // Windows and Linux. The game came on floppies (its disc clues name other games' discs), so no drive look; on the
+  // Mac no look in Downloads: the game downloads its files itself when none are found.
+  h.known_files = {{"MechWarrior_1989.zip", 1031629}};
+  h.scan_drives = false;
+  h.mac_downloads = false;
   return h;
 }
 
