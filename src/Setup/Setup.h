@@ -145,6 +145,9 @@ std::string game_in(const std::string& dir, int depth = 2);
 // `game_install` (the game's folder's install/, SDLSetup.cpp's game_install), then the player's own default_install,
 // then the search (hints(), each place looked into two levels down). `searched`
 // says the answer came from the search (offered, never taken unasked). "" when none.
+// The catalog's download in Downloads (the Desktop and Documents too, but not on the Mac), else "" (BT-103).
+std::string find_download();
+
 std::string find_install(const std::string& remembered, const std::string& user, const std::string& program_dir,
                          bool* searched, const std::string& game_install = "");
 // A copy the search finds that is none of `not_these` (the one in use, the player's own), or "": choosing again.

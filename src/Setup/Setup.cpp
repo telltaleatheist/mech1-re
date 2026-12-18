@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cctype>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -517,6 +518,22 @@ std::string game_in(const std::string& dir, int depth) {
       next.insert(next.end(), subs.begin(), subs.end());
     }
     level.swap(next);
+  }
+  return "";
+}
+
+
+// BT-103: the catalog's download where the kit looks for one (Downloads, the Desktop and Documents on Windows and
+// Linux; nowhere on the Mac, hints().mac_downloads), when an archive reader opens it: its path, else "".
+std::string find_download() {
+  if (!rekit::archives_supported()) return "";
+  for (const std::string& place : rekit::download_candidates(hints())) {
+    try {
+      const rekit::Found f = rekit::find_source(place, rules());
+      if (f.kind != rekit::Found::kNothing && f.game == kId) return place;
+    } catch (const std::exception& e) {
+      std::fprintf(stderr, "setup: %s can't be looked at: %s\n", place.c_str(), e.what());
+    }
   }
   return "";
 }

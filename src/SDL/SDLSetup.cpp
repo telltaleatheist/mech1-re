@@ -148,7 +148,10 @@ rekit::sdl::Game kit_game(const std::string& user, const std::string& in_use, bo
   const bool imported = setup::story_imported(user);
   g.search = [user, pdir, in_use, imported, served] {
     bool s = false;
-    if (in_use.empty()) return setup::find_install("", user, pdir, &s, game_install(user));
+    if (in_use.empty()) {
+      const std::string found = setup::find_install("", user, pdir, &s, game_install(user));
+      return found.empty() ? setup::find_download() : found;
+    }
     // Choosing again: another copy than the one in use, or the player's own. But for the launcher a ready one of the
     // player's own is the answer while the one in use can't be played: its look finds that in place, and it is used.
     const std::string own = game_install(user);
