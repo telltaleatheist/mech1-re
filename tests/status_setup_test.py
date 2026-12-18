@@ -429,6 +429,9 @@ def old_installs_in(a, work, base, twins):
     check(os.path.exists(os.path.join(left, "mw1r.exe")) and
           "setup: old installs: none looked at (a check names no folders)" in out and not any("The earlier" in l for l in out),
           "break: a check (RE_KIT_TEST) without its own save folder looks at no folder of the machine's")
+    under = {"win32": [], "darwin": ["Library", "Application Support"]}.get(sys.platform, ["share"])
+    mine = os.path.join(home, *under, "BattleTech", "MechWarrior 1 Rebuild")
+    check(os.path.isdir(mine), "a check without its own save folder keeps its player's folder in the check's home (BT-149): " + mine)
 
 
 def copies_in_reach(program):

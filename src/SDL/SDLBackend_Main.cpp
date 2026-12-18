@@ -18,6 +18,7 @@
 #include <memory>
 #include <new>
 #include <string>
+#include <filesystem>
 
 static std::unique_ptr<MwCampaignBuffer> resourceAllocations[8];
 static uint16_t allocationCount;
@@ -141,6 +142,19 @@ bool MwSdlResolveWriteDirectory(char *directory,size_t size)
         strcpy(directory,unmoved.c_str());
         return true;
     }
+#if defined(_WIN32)
+    /* BT-149 */
+    if (const char *check=getenv("RE_KIT_TEST"); check && *check)
+    {
+        const std::string folder=mw1o::setup::pref_folder(rekit::family().folder,mw1o::setup::kApplication);
+        std::error_code ec;
+        if (folder.empty() || folder.size()>=size) return false;
+        std::filesystem::create_directories(std::filesystem::path(folder),ec);
+        if (!std::filesystem::is_directory(std::filesystem::path(folder),ec)) return false;
+        strcpy(directory,folder.c_str());
+        return true;
+    }
+#endif
     char *prefPath=SDL_GetPrefPath(rekit::family().folder,mw1o::setup::kApplication);
     if (!prefPath || strlen(prefPath)>=size) {SDL_free(prefPath);return false;}
     strcpy(directory,prefPath);SDL_free(prefPath);
