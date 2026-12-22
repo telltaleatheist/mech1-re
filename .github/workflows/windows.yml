@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: libsdl-org/SDL
-          ref: 535d80badefc83c5c527ec5748f2a20d6a9310fe # SDL 3.2.0
+          ref: f87239e71e42da91ca317a12eefb82cfbf3393eb # SDL 3.4.12
           path: dependencies/SDL
           persist-credentials: false
       - uses: actions/setup-python@v5

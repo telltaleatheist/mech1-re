@@ -371,7 +371,7 @@ if(MECHWARRIOR_BUILD_SDL)
         set(SDL_INSTALL OFF CACHE BOOL "" FORCE)
         add_subdirectory("${MECHWARRIOR_SDL_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/sdl3")
     else()
-        find_package(SDL3 3.2 CONFIG REQUIRED)
+        find_package(SDL3 3.4 CONFIG REQUIRED)
     endif()
     # The shared setup kit (extern/re-kit, a submodule; DESIGN.md there): finding the player's copy in a
     # folder or an archive, the launcher contract (--status, --setup). It reads archives through libarchive with

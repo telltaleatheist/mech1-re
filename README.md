@@ -92,7 +92,7 @@ or endorsed by the holders of any rights in MechWarrior or BattleTech. The [righ
 
 ## Building
 
-You need CMake 3.20 or later, a C++20 compiler and SDL3 3.2 or later (macOS: `brew install sdl3`). Once per machine:
+You need CMake 3.20 or later, a C++20 compiler and SDL3 3.4 or later (macOS: `brew install sdl3`). Once per machine:
 
     git submodule update --init
     tools/deps/fetch_soundfont.sh     # the music's soundfont, 135 MB

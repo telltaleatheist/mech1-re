@@ -1,7 +1,7 @@
 # Building the port
 
 The public project needs a C++20 compiler and CMake 3.20 or later. A playable build
-also needs SDL3 3.2 or later, supplied as an installed CMake package or an existing
+also needs SDL3 3.4 or later, supplied as an installed CMake package or an existing
 source checkout. Dependencies are never downloaded automatically. Packages
 are built for Windows x64, macOS and Linux x86_64.
 

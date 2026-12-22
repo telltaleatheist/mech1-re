@@ -17,8 +17,10 @@ Each package workflow uploads its archive as a workflow artifact
 
 Windows uses MSVC x64 on Windows Server 2022. Linux uses GCC on Ubuntu 24.04
 x86-64; what it builds needs glibc 2.38 and GCC 13's libstdc++, by the symbol
-versions in the files. SDL 3.2.0 is pinned by commit, matching the supported CMake
-minimum; CMake 3.31.6 is pinned for the older dependency build scripts. SDL is
+versions in the files. SDL 3.4.12 is pinned by commit (`f87239e71e42`), as Inception's: 3.2.0's
+controller scan made a Linux start take minutes where /sys is slow (WSL: about 3 minutes to the
+game, 2 s with SDL's HIDAPI and udev scans turned off; 1.4.0's smoke ran with them off). CMake
+3.31.6 is pinned for the older dependency build scripts. SDL is
 bundled as a shared library. Windows also bundles the MSVC CRT.
 Linux requires compatible system C/C++ runtime, desktop and audio libraries.
 
