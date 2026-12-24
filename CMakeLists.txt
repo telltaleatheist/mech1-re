@@ -526,8 +526,14 @@ if(MECHWARRIOR_BUILD_SDL)
         endif()
     endif()
     if(WIN32)
-        # The icon Explorer, the taskbar and the installer's shortcuts show.
-        target_sources(mechwarrior PRIVATE tools/package/mechwarrior.rc)
+        # The icon Explorer, the taskbar and the installer's shortcuts show, and the version details.
+        set(MW1R_RC_VERSION "${MECHWARRIOR_VERSION}")
+        set(MW1R_RC_NUMBERS "0,0,0,0")
+        if(MW1R_RC_VERSION MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)")
+            set(MW1R_RC_NUMBERS "${CMAKE_MATCH_1},${CMAKE_MATCH_2},${CMAKE_MATCH_3},0")
+        endif()
+        configure_file(tools/package/mechwarrior.rc.in "${CMAKE_CURRENT_BINARY_DIR}/mechwarrior.rc" @ONLY)
+        target_sources(mechwarrior PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/mechwarrior.rc")
         # Paths are UTF-8 on Windows too.
         foreach(program mechwarrior mechwarrior_stamped setup_test old_installs_test setup_download_test notice_probe)
             if(MSVC AND TARGET ${program})
