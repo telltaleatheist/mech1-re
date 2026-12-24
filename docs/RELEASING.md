@@ -245,6 +245,19 @@ its old name is no longer fetched.
   - re-kit's `tools/windows/stopped_setup_cases.ps1` stops a stand-in Setup
     after its first, middle, last but one and last file and checks all of
     this, with the Setup before it as the break.
+
+  **Uninstalling** removes what the packages brought and keeps a player's
+  file, with its folder:
+  - Nothing is deleted whole. Inno removes the files the last Setup installed,
+    `[Code]` the ones earlier versions had (`RemoveEarlierFiles`) and the
+    folders of ours left empty. A shortcut that gets another name must be
+    removed there by its old one.
+  - `UninstallLogMode=overwrite` must stay: Inno would otherwise add an
+    update's list to the one before, and every list until BT-219 deletes
+    `data` whole.
+  - With a player's file left in the folder its mark stays too, so the next
+    Setup takes the folder again.
+  - The game files in `install` are removed only when the player says so.
 - **macOS**: the libraries go to `Contents/Frameworks` named `@rpath`, `data/`
   and `MechWarrior.ini` to `Contents/Resources` (SDL's base path); the
   libraries, the program and the app are signed with
