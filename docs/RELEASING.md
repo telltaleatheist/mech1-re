@@ -228,7 +228,7 @@ its old name is no longer fetched.
   - Nothing is removed before that, and `data` and `licenses` are never
     emptied: a player's file may be in them. **A file a version no longer
     ships must be added, by its exact name, to `RemoveEarlierFiles`** in
-    `installer.iss`. Every release from 1.0.0 to 1.4.0 was compared: the
+    `installer.iss`. Every release from 1.0.0 to 1.4.1 was compared: the
     setup's old font (until 1.1.1) is on it, with what the previews and test
     versions left.
   - The next Setup, and the uninstaller, remove the half-written files
