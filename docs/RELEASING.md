@@ -258,6 +258,8 @@ its old name is no longer fetched.
   - With a player's file left in the folder its mark stays too, so the next
     Setup takes the folder again.
   - The game files in `install` are removed only when the player says so.
+    An `install` that is a link to another place stays: `[Code]` removes only an
+    empty folder, and Inno (`uninsneveruninstall`) none.
 - **macOS**: the libraries go to `Contents/Frameworks` named `@rpath`, `data/`
   and `MechWarrior.ini` to `Contents/Resources` (SDL's base path); the
   libraries, the program and the app are signed with
