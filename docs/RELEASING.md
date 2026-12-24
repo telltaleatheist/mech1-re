@@ -217,10 +217,34 @@ its old name is no longer fetched.
   1.0.0 to 1.0.2 had none, so by the names this version and they shipped),
   and a silent run with no `/DIR` (an earlier version's in-game update) stays
   where it is. The [Code] is the one the three games' Setups share, these
-  names changed. It first deletes what earlier previews and test
-  versions left there and no version ships now, by exact name; a player who
+  names changed. After the new files it deletes what earlier previews and
+  test versions left there and no version ships now, by exact name; a player who
   installs into a folder holding another program's file of such a name would
   lose that file.
+  **A Setup stopped part way.** Windows shutting down ends a Setup where it
+  is, and nothing is taken back. So:
+  - `mw1r.exe` is the last file written. Until then the old game is there,
+    with some of the new version's files beside it, and updates again.
+  - Nothing is removed before that, and `data` and `licenses` are never
+    emptied: a player's file may be in them. **A file a version no longer
+    ships must be added, by its exact name, to `RemoveEarlierFiles`** in
+    `installer.iss`. Every release from 1.0.0 to 1.4.0 was compared: the
+    setup's old font (until 1.1.1) is on it, with what the previews and test
+    versions left.
+  - The next Setup, and the uninstaller, remove the half-written files
+    (`is-*.tmp`) a stopped one left in the program's own folders, never in
+    `install`. The next Setup also removes a stopped first install's
+    uninstaller, which has an empty list and can't run.
+  - The folder gets the game's mark before the first file, once the Setup's
+    own check has passed it, so a first install that was stopped can be
+    finished. The mark only names the game; a copy counts as installed by its
+    program. A Setup that fails and takes its files back takes the mark too.
+  - `MechWarrior.ini` beside the program holds the release's defaults and is
+    replaced by every update; the player's own is the one in the save
+    directory.
+  - re-kit's `tools/windows/stopped_setup_cases.ps1` stops a stand-in Setup
+    after its first, middle, last but one and last file and checks all of
+    this, with the Setup before it as the break.
 - **macOS**: the libraries go to `Contents/Frameworks` named `@rpath`, `data/`
   and `MechWarrior.ini` to `Contents/Resources` (SDL's base path); the
   libraries, the program and the app are signed with

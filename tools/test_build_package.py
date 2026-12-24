@@ -890,5 +890,17 @@ class KnownFilesTests(unittest.TestCase):
         self.assertIn("mw1r.exe", {l[66:] for l in pairs})
 
 
+class StoppedSetupTests(unittest.TestCase):
+    """A Setup stopped part way leaves the old game (docs/RELEASING.md): the program is written last, and nothing is
+    removed before it."""
+
+    def test_the_program_is_the_last_file_and_nothing_goes_before_it(self):
+        iss = (Path(build_package.__file__).resolve().parent / "package/installer.iss").read_text(encoding="utf-8")
+        files = re.findall(r'^Source: .*DestDir: "\{app\}".*$', iss, re.M)
+        self.assertIn(r'Excludes: "\mw1r.exe"', files[0])
+        self.assertTrue(files[-1].startswith(r'Source: "{#Dist}\mw1r.exe"'), files[-1])
+        self.assertNotRegex(iss, r"(?m)^\[InstallDelete\]")
+
+
 if __name__ == "__main__":
     unittest.main()
