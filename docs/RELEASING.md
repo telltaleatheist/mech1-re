@@ -17,7 +17,8 @@ Each package workflow uploads its archive as a workflow artifact
 
 Windows uses MSVC x64 on Windows Server 2022. Linux uses GCC on Ubuntu 24.04
 x86-64; what it builds needs glibc 2.38 and GCC 13's libstdc++, by the symbol
-versions in the files. SDL 3.4.12 is pinned by commit (`f87239e71e42`), as Inception's: 3.2.0's
+versions in the files, so it is a check only: a release's Linux packages are
+built in the Ubuntu 22.04 base ("The Linux release's system"). SDL 3.4.12 is pinned by commit (`f87239e71e42`), as Inception's: 3.2.0's
 controller scan made a Linux start take minutes where /sys is slow (WSL: about 3 minutes to the
 game, 2 s with SDL's HIDAPI and udev scans turned off; 1.4.0's smoke ran with them off). CMake
 3.31.6 is pinned for the older dependency build scripts. SDL is
@@ -338,6 +339,30 @@ The packaging unit tests (no build, no game files):
 
     python -m unittest discover -s tools -p 'test_build_package.py' -v
 
+## The Linux release's system
+
+A program asks for the glibc and the C++ library it was built with, or newer: one built on Ubuntu 24.04 doesn't start
+on Ubuntu 22.04 or Debian 12. So the Linux packages of a release are built in the setup kit's Ubuntu 22.04 base, a
+system in a folder (re-kit's `tools/linux/build_base.sh` and `docs/linux-base.md`, from its commit e086c05; a
+checkout of the kit's own until `extern/re-kit` is pinned that far):
+
+    BASE="<kit>/tools/linux/build_base.sh <folder> --show DIR --show SDL --show GAME"
+    <kit>/tools/linux/build_base.sh <folder> make <folder for its packages>      # once
+    $BASE run tools/deps/build_archive.sh linux                                  # here too: not one built on 24.04
+    $BASE run python3 -I tools/build_package.py --sdl SDL --label mw1r-vX.Y.Z --game GAME --installer --appimage-tools DIR
+    <kit>/tools/linux/build_base.sh <folder> check <the AppImage, unpacked>      # nothing newer than the base's glibc
+
+`check` doesn't say that a package starts. **Before a release, start the AppImage itself, not its unpacked folder,**
+hidden on clean copies of Ubuntu 22.04, Debian 12 and Ubuntu 24.04, not in the base, which has every library.
+
+The copies need a screen of their own (Xvfb, `SDL_VIDEO_DRIVER=x11`). A battle, with `tools/trace/scripts/combat_cockpit.keys`
+(its comments taken out) as `CTL/feed.txt` (docs/DEBUG_INPUT.md):
+
+    SDL_AUDIO_DRIVER=dummy RE_KIT_TEST=1 MECHWARRIOR_SAVE_DIRECTORY=SAVES MECHWARRIOR_DEBUG_CONTROL_DIRECTORY=CTL \
+      MECHWARRIOR_DEBUG_BIOS_TICKS=0 MECHWARRIOR_DEBUG_VIRTUAL_CLOCK=1 <the AppImage> GAME CAPTURES
+
+`CTL/status.json`'s `feed` must say done with no error; the program goes on until it is stopped.
+
 ## Making a release
 
 By hand, when the project owner has cleared it and not before. The gate
@@ -357,7 +382,7 @@ any of this. What fails a step stops the release.
        # macOS, RE_SIGN_IDENTITY and RE_NOTARY_PROFILE set on this command alone
        tools/deps/build_archive.sh mac
        python3 -I tools/build_package.py --sdl SDL --label mw1r-vX.Y.Z --game GAME
-       # Linux (or WSL)
+       # Linux (or WSL), each line in the Ubuntu 22.04 base ("The Linux release's system")
        tools/deps/build_archive.sh linux
        tools/deps/get_appimage_tools.sh DIR
        python3 -I tools/build_package.py --sdl SDL --label mw1r-vX.Y.Z --game GAME --installer --appimage-tools DIR
